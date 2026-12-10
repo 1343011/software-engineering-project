@@ -18,6 +18,13 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Locale;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.concurrent.Executors;
+
 public class PublishActivity extends AppCompatActivity {
 
     private EditText mEditTextName;
@@ -98,6 +105,48 @@ public class PublishActivity extends AppCompatActivity {
         }
 
         // 資料還沒存，等組內決定存放位置後再接上
-        Toast.makeText(this, "發布成功", Toast.LENGTH_SHORT).show();
+        Item item = new Item();
+        item.type = radioGroup.getCheckedRadioButtonId() == R.id.radioLost ? "遺失" : "拾獲";
+        item.name = name;
+        item.timeMillis = mCalendar.getTimeInMillis();
+        item.place = place;
+
+        Executors.newSingleThreadExecutor().execute(() -> {
+            try {
+                if (mPhotoUri != null) {
+                    item.photoPath = copyPhoto(mPhotoUri);
+                }
+                AppDatabase.get(this).itemDao().insert(item);
+                runOnUiThread(() -> {
+                    Toast.makeText(this, "發布成功", Toast.LENGTH_SHORT).show();
+                    clearForm();
+                });
+            } catch (IOException e) {
+                runOnUiThread(() ->
+                        Toast.makeText(this, "照片儲存失敗", Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+    private String copyPhoto(Uri uri) throws IOException {
+        File file = new File(getFilesDir(), "photo_" + System.currentTimeMillis() + ".jpg");
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             OutputStream out = new FileOutputStream(file)) {
+            byte[] buffer = new byte[8192];
+            int n;
+            while ((n = in.read(buffer)) > 0) {
+                out.write(buffer, 0, n);
+            }
+        }
+        return file.getAbsolutePath();
+    }
+
+    private void clearForm() {
+        radioGroup.clearCheck();
+        mEditTextName.setText("");
+        mEditTextTime.setText("");
+        mEditTextPlace.setText("");
+        imageView.setImageDrawable(null);
+        mCalendar = null;
+        mPhotoUri = null;
     }
 }
