@@ -17,6 +17,17 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
+        <Button
+            android:id="@+id/btnOpenSearch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:backgroundTint="#6750A4"
+            android:textColor="#FFFFFF"
+            android:text="搜尋失物"
+            android:onClick="openSearch" />
+
+
         <RadioGroup
             android:id="@+id/radioGroup"
             android:layout_width="match_parent"

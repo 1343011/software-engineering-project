@@ -79,6 +79,16 @@ public class PublishActivity extends AppCompatActivity {
     }
 
     // 送出
+    // 開啟物品搜尋頁面
+    public void openSearch(View v) {
+        android.content.Intent intent =
+                new android.content.Intent(
+                        PublishActivity.this,
+                        SearchActivity.class
+                );
+
+        startActivity(intent);
+    }
     public void submit(View v) {
         String name = mEditTextName.getText().toString().trim();
         String place = mEditTextPlace.getText().toString().trim();
