@@ -20,7 +20,7 @@ public class RecordsActivity extends KeyboardActivity {
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private int color(int id){return ContextCompat.getColor(this,id);}
     private TextView label(LinearLayout parent,String text,int size,boolean bold){
-        TextView t=new TextView(this);t.setText(text);t.setTextSize(size);t.setTextColor(color(R.color.home_ink));t.setPadding(0,dp(4),0,dp(4));if(bold)t.setTypeface(null,1);parent.addView(t);return t;
+        TextView t=new TextView(this);t.setText(text);t.setTextSize(size);t.setTextColor(color(R.color.home_ink));t.setPadding(0,dp(4),0,dp(4));if(bold)t.setTypeface(null,android.graphics.Typeface.BOLD);parent.addView(t);return t;
     }
     private MaterialButton button(LinearLayout parent,String text,Runnable action){
         MaterialButton b=new MaterialButton(this);b.setText(text);b.setMinHeight(dp(48));b.setOnClickListener(v->action.run());parent.addView(b);return b;
@@ -33,7 +33,7 @@ public class RecordsActivity extends KeyboardActivity {
     @Override protected void onCreate(Bundle b){
         super.onCreate(b);repo=new RemoteRepository(this);claims=getIntent().getBooleanExtra("claims",false);
         WindowCompat.enableEdgeToEdge(getWindow());
-        LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(color(R.color.home_bg));setContentView(root);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(color(R.color.home_bg));setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root,(v,insets)->{androidx.core.graphics.Insets x=insets.getInsets(WindowInsetsCompat.Type.systemBars()|WindowInsetsCompat.Type.displayCutout());v.setPadding(x.left+dp(18),x.top+dp(8),x.right+dp(18),x.bottom);return insets;});
         ViewCompat.requestApplyInsets(root);
         boolean light=(getResources().getConfiguration().uiMode & 0x30)!=0x20;
@@ -44,7 +44,7 @@ public class RecordsActivity extends KeyboardActivity {
         label(root,"此裝置的紀錄。換裝置或清除 App 資料後無法取回。",14,false);
         refresh=secondary(root,"重新整理",this::load,false);
         ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        list=new LinearLayout(this);list.setOrientation(1);scroll.addView(list);
+        list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);scroll.addView(list);
         load();
     }
     private boolean active(){return !isFinishing()&&!isDestroyed();}
@@ -63,7 +63,7 @@ public class RecordsActivity extends KeyboardActivity {
     private LinearLayout card(){
         MaterialCardView c=new MaterialCardView(this);c.setRadius(dp(18));c.setCardElevation(0);c.setCardBackgroundColor(color(R.color.home_outer));c.setStrokeColor(color(R.color.home_line));c.setStrokeWidth(dp(1));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(12);list.addView(c,lp);
-        LinearLayout inner=new LinearLayout(this);inner.setOrientation(1);inner.setPadding(dp(16),dp(12),dp(16),dp(12));c.addView(inner);return inner;
+        LinearLayout inner=new LinearLayout(this);inner.setOrientation(LinearLayout.VERTICAL);inner.setPadding(dp(16),dp(12),dp(16),dp(12));c.addView(inner);return inner;
     }
     private void itemCard(Item i){
         LinearLayout c=card();label(c,i.name,20,true);label(c,i.type+" · "+Workflow.displayStatus(i)+"  #"+i.id,15,true);
@@ -88,7 +88,7 @@ public class RecordsActivity extends KeyboardActivity {
         else if(c.decisionReason!=null)label(p,"處理說明："+c.decisionReason,14,false);
     }
     private void editItem(Item i){
-        LinearLayout p=new LinearLayout(this);p.setOrientation(1);p.setPadding(dp(24),0,dp(24),0);
+        LinearLayout p=new LinearLayout(this);p.setOrientation(LinearLayout.VERTICAL);p.setPadding(dp(24),0,dp(24),0);
         EditText name=new EditText(this);name.setHint("物品名稱");name.setText(i.name);p.addView(name);
         EditText place=new EditText(this);place.setHint("地點");place.setText(i.place);p.addView(place);
         new MaterialAlertDialogBuilder(this).setTitle("編輯公告").setView(p).setNegativeButton("取消",null).setPositiveButton("儲存",(d,w)->{String n=name.getText().toString(),l=place.getText().toString();mutate(()->repo.ownAction(i,"edit",n,l));}).show();

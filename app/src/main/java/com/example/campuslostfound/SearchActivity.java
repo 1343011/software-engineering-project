@@ -43,6 +43,7 @@ public class SearchActivity extends KeyboardActivity {
     private long customStart, customEnd;
     private int searchGeneration;
     private boolean lostNotices;
+    private java.util.Set<Integer> myItemIds = java.util.Collections.emptySet();
 
     private final SimpleDateFormat rangeFormat = new SimpleDateFormat("yyyy/MM/dd HH:mm", Locale.TAIWAN);
 
@@ -308,6 +309,11 @@ public class SearchActivity extends KeyboardActivity {
 
                 ArrayList<Item> results = new ArrayList<>();
 
+                // 記下自己發布的物品，詳情頁不提供認領。讀取失敗時仍由伺服器擋下。
+                java.util.Set<Integer> mine = new java.util.HashSet<>();
+                try { for (Item own : new RemoteRepository(this).items("/my/items")) mine.add(own.id); }
+                catch (Exception ignored) { }
+
 
                 for (Item item : items) {
 
@@ -344,6 +350,7 @@ public class SearchActivity extends KeyboardActivity {
 
                     if (isFinishing() || isDestroyed() || generation != searchGeneration) return;
 
+                    myItemIds = mine;
                     updateResults(results);
 
                     tvResultCount.setText(
@@ -423,14 +430,15 @@ public class SearchActivity extends KeyboardActivity {
         photo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);panel.addView(photo);loadPhoto(i.photoPath,photo,640);
         android.widget.TextView details=new android.widget.TextView(this);details.setTextSize(16);
         details.setText("物品類別："+(i.category==null?"未分類":i.category)+"\n地點："+i.place+"\n時間："+rangeFormat.format(new Date(i.timeMillis))+"\n狀態："+Workflow.displayStatus(i)
-                +("拾獲".equals(i.type)?"\n核對通過後可在我的認領紀錄查看領取方式":""));panel.addView(details);
+                +(myItemIds.contains(i.id)?"\n這是你發布的公告":"拾獲".equals(i.type)?"\n核對通過後可在我的認領紀錄查看領取方式":""));panel.addView(details);
         com.google.android.material.dialog.MaterialAlertDialogBuilder dialog=new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle(i.name).setView(panel).setNegativeButton("關閉",null);
-        if(Workflow.accepting(i))dialog.setPositiveButton("申請認領",(d,w)->{
+        boolean own=myItemIds.contains(i.id);
+        if(!own&&Workflow.accepting(i))dialog.setPositiveButton("申請認領",(d,w)->{
             android.content.Intent intent=new android.content.Intent(this,ClaimActivity.class);
             intent.putExtra("itemId",i.id);intent.putExtra("itemName",i.name);intent.putExtra("related_lost_id",getIntent().getIntExtra("related_lost_id",i.sourceLostId));startActivity(intent);
         });
-        else if("遺失".equals(i.type)&&!Workflow.DONE.equals(i.status))dialog.setPositiveButton("我可能撿到了這件物品",(d,w)->{android.content.Intent intent=new android.content.Intent(this,PublishActivity.class);intent.putExtra("home_publish_type","拾獲");intent.putExtra("suggested_name",i.name);intent.putExtra("suggested_category",i.category);intent.putExtra("source_lost_id",i.id);startActivity(intent);});
+        else if(!own&&"遺失".equals(i.type)&&!Workflow.DONE.equals(i.status))dialog.setPositiveButton("我可能撿到了這件物品",(d,w)->{android.content.Intent intent=new android.content.Intent(this,PublishActivity.class);intent.putExtra("home_publish_type","拾獲");intent.putExtra("suggested_name",i.name);intent.putExtra("suggested_category",i.category);intent.putExtra("source_lost_id",i.id);startActivity(intent);});
         dialog.show();
     }
 
