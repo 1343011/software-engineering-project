@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="home_bg">#172722</color>
+    <color name="home_surface">#22362F</color>
+    <color name="home_line">#3B4F46</color>
+    <color name="home_ink">#E3F1E9</color>
+    <color name="home_muted">#B4C8BF</color>
+    <color name="home_green">#245F51</color>
+    <color name="home_on_green">#FFFFFF</color>
+    <color name="home_on_green_muted">#DDEFE8</color>
+    <color name="home_outer">#101C18</color>
+    <color name="home_ripple">#33FFFFFF</color>
+    <color name="home_icon">#A5DCCD</color>
+</resources>

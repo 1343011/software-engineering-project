@@ -13,3 +13,13 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# 本機 IDE 設定
+/.idea/deploymentTargetSelector.xml
+/.idea/deviceManager.xml
+
+# 伺服器：虛擬環境、資料庫（含帳號資料）與暫存檔
+server/.venv/
+server/campus.db
+__pycache__/
+*.pyc

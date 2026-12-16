@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="manage_bg">@color/home_bg</color>
+    <color name="manage_card">@color/home_surface</color>
+    <color name="manage_ink">@color/home_ink</color>
+    <color name="manage_muted">@color/home_muted</color>
+    <color name="manage_green">@color/home_green</color>
+    <color name="manage_on_green">#FFFFFF</color>
+    <color name="manage_line">@color/home_line</color>
+    <color name="manage_soft">#E1EFE8</color>
+    <color name="manage_pending_bg">#FFF0D3</color>
+    <color name="manage_pending_ink">#805512</color>
+    <color name="manage_done_bg">#DDEFE5</color>
+    <color name="manage_done_ink">#215E42</color>
+    <color name="manage_review_bg">#E3EBF9</color>
+    <color name="manage_review_ink">#365E9D</color>
+<color name="manage_ready_bg">#ECE4F9</color><color name="manage_ready_ink">#67439A</color></resources>
