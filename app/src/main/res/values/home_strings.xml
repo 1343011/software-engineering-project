@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_title">校園失物招領</string>
+    <string name="home_subtitle">找到遺失的物品，也幫助其他人找回物品。</string>
+    <string name="home_lost">我遺失了物品</string>
+    <string name="home_lost_desc">查看其他人拾獲的物品</string>
+    <string name="home_found">我撿到了物品</string>
+    <string name="home_found_desc">查找失主或發布拾獲資訊</string>
+    <string name="home_publish_lost">找不到物品？發布遺失資訊</string>
+    <string name="home_records">我的發布紀錄</string>
+    <string name="home_manage">管理者入口</string>
+</resources>

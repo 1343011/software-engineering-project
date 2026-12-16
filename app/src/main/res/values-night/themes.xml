@@ -1,7 +1,20 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+<resources>
     <style name="Base.Theme.CampusLostFound" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your dark theme here. -->
-        <!-- <item name="colorPrimary">@color/my_dark_primary</item> -->
+        <item name="colorPrimary">@color/manage_green</item>
+        <item name="colorOnPrimary">@color/manage_on_green</item>
+        <item name="colorPrimaryContainer">@color/manage_soft</item>
+        <item name="colorOnPrimaryContainer">@color/home_ink</item>
+        <item name="colorSecondary">@color/home_icon</item>
+        <item name="colorOnSecondary">@color/manage_on_green</item>
+        <item name="colorSecondaryContainer">@color/manage_soft</item>
+        <item name="colorOnSecondaryContainer">@color/home_ink</item>
+        <item name="colorSurface">@color/home_surface</item>
+        <item name="colorOnSurface">@color/home_ink</item>
+        <item name="colorSurfaceVariant">@color/manage_soft</item>
+        <item name="colorOnSurfaceVariant">@color/home_muted</item>
+        <item name="colorOutline">@color/home_muted</item>
+        <item name="android:colorBackground">@color/home_bg</item>
+        <item name="colorOnBackground">@color/home_ink</item>
+        <item name="android:windowBackground">@color/home_bg</item>
     </style>
 </resources>

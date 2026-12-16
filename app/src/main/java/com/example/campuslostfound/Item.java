@@ -12,5 +12,9 @@ public class Item {
     public long timeMillis;
     public String place;
     public String photoPath;   // 沒選照片時為 null
+    public String category;
+    public String custody;
+    @androidx.room.Ignore public String publisherContact;
+    @androidx.room.Ignore public int sourceLostId, closedByFoundId;
     public String status = "待認領";
 }

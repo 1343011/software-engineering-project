@@ -1,94 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fillViewport="true">
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/publishRoot" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="@color/home_bg">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="4dp" android:paddingBottom="20dp" android:focusableInTouchMode="true">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+ <com.google.android.material.button.MaterialButton android:id="@+id/publishBack" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="返回首頁" android:textColor="@color/home_icon" app:icon="@drawable/ui_ic_back" app:iconTint="@color/home_icon" app:iconPadding="6dp"/>
+ </LinearLayout>
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/publishTitle" android:text="發布物品" android:textSize="29sp" android:textColor="@color/home_ink" android:textStyle="bold" />
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="填寫物品資訊，讓同學更容易找到失物。" android:textSize="15sp" android:textColor="@color/home_muted" android:layout_marginTop="4dp" android:layout_marginBottom="16dp"/>
+ <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="0dp" app:cardBackgroundColor="@color/home_surface" app:cardCornerRadius="18dp" app:cardElevation="0dp" app:strokeColor="@color/home_line" app:strokeWidth="1dp">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/publishTypeLabel" android:text="發布類型" android:textSize="17sp" android:textColor="@color/home_ink" android:textStyle="bold" />
+ <RadioGroup android:id="@+id/radioGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="horizontal">
+ <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/radioLost" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:text="遺失" android:textSize="16sp"/>
+ <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/radioFound" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:text="拾獲" android:textSize="16sp"/>
+ </RadioGroup>
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="物品類別" android:textStyle="bold" android:textColor="@color/home_ink" android:layout_marginTop="8dp"/>
+ <com.google.android.material.chip.ChipGroup android:id="@+id/publishCategories" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true" app:selectionRequired="true"/>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+ <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="物品名稱" app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp" app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp">
+ <com.google.android.material.textfield.TextInputEditText android:id="@+id/editTextName" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="16sp" android:singleLine="true" android:importantForAutofill="no" android:inputType="textCapSentences"/>
+ </com.google.android.material.textfield.TextInputLayout>
+ <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="遺失／拾獲時間" app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp" app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp">
+ <com.google.android.material.textfield.TextInputEditText android:id="@+id/editTextTime" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="16sp" android:singleLine="true" android:importantForAutofill="no" android:inputType="none" android:focusable="false" android:clickable="true" android:onClick="pickTime" android:contentDescription="選擇遺失或拾獲時間"/>
+ </com.google.android.material.textfield.TextInputLayout>
+ <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="地點" app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp" app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp">
+ <com.google.android.material.textfield.TextInputEditText android:id="@+id/editTextPlace" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="56dp" android:textSize="16sp" android:singleLine="true" android:importantForAutofill="no" android:inputType="textCapSentences"/>
+ </com.google.android.material.textfield.TextInputLayout>
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="發布失物招領"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <RadioGroup
-            android:id="@+id/radioGroup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal">
-
-            <RadioButton
-                android:id="@+id/radioLost"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="遺失" />
-
-            <RadioButton
-                android:id="@+id/radioFound"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="24dp"
-                android:text="拾獲" />
-        </RadioGroup>
-
-        <EditText
-            android:id="@+id/editTextName"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:hint="物品名稱"
-            android:importantForAutofill="no"
-            android:inputType="text" />
-
-        <EditText
-            android:id="@+id/editTextTime"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:clickable="true"
-            android:focusable="false"
-            android:hint="遺失／拾獲時間（點一下選擇）"
-            android:importantForAutofill="no"
-            android:inputType="none"
-            android:onClick="pickTime" />
-
-        <EditText
-            android:id="@+id/editTextPlace"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:hint="地點"
-            android:importantForAutofill="no"
-            android:inputType="text" />
-
-        <Button
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:onClick="pick"
-            android:text="選擇照片" />
-
-        <ImageView
-            android:id="@+id/imageView"
-            android:layout_width="match_parent"
-            android:layout_height="200dp"
-            android:layout_marginTop="8dp"
-            android:background="#EEEEEE"
-            android:contentDescription="物品照片預覽"
-            android:scaleType="centerCrop" />
-
-        <Button
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:onClick="submit"
-            android:text="送出" />
-    </LinearLayout>
+ <com.google.android.material.chip.ChipGroup android:id="@+id/publishPlaces" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+ <LinearLayout android:id="@+id/publishCustodyPanel" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="10dp">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="目前物品在哪裡？" android:textStyle="bold" android:textColor="@color/home_ink"/>
+ <com.google.android.material.chip.ChipGroup android:id="@+id/publishCustody" android:layout_width="match_parent" android:layout_height="wrap_content" app:singleSelection="true"/>
+ <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="保管／領取地點（例：系辦）">
+ <com.google.android.material.textfield.TextInputEditText android:id="@+id/publishCustodyDetail" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:minHeight="52dp"/>
+ </com.google.android.material.textfield.TextInputLayout>
+ </LinearLayout>
+ </LinearLayout></com.google.android.material.card.MaterialCardView>
+ <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:cardBackgroundColor="@color/home_surface" app:cardCornerRadius="18dp" app:cardElevation="0dp" app:strokeColor="@color/home_line" app:strokeWidth="1dp">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="物品照片（選填）" android:textSize="17sp" android:textColor="@color/home_ink" android:textStyle="bold" />
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="清楚的照片有助於辨識物品。若為重要證件，請先遮蔽姓名、證件號碼及其他個人資料。" android:textSize="14sp" android:textColor="@color/home_muted" android:layout_marginTop="4dp"/>
+ <com.google.android.material.button.MaterialButton android:id="@+id/publishPhotoButton" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="10dp" android:onClick="pick" android:text="選擇照片" android:textColor="@color/home_icon" app:strokeColor="@color/home_line" app:icon="@drawable/ui_ic_photo" app:iconTint="@color/home_icon" app:iconGravity="textStart" app:cornerRadius="12dp"/>
+ <com.google.android.material.button.MaterialButton android:id="@+id/publishCamera" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="48dp" android:text="直接拍照" android:textColor="@color/home_icon"/>
+ <com.google.android.material.button.MaterialButton android:id="@+id/publishRemovePhoto" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="48dp" android:text="移除照片" android:visibility="gone"/>
+ <ImageView android:id="@+id/imageView" android:layout_width="match_parent" android:layout_height="156dp" android:layout_marginTop="10dp" android:background="@color/manage_soft" android:scaleType="fitCenter" android:contentDescription="物品照片預覽" android:visibility="gone"/>
+ </LinearLayout></com.google.android.material.card.MaterialCardView>
+ <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="聯絡電話或電子郵件">
+        <com.google.android.material.textfield.TextInputEditText android:id="@+id/publishContact" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textEmailAddress" android:singleLine="true" android:minHeight="56dp"/>
+        </com.google.android.material.textfield.TextInputLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="聯絡方式不公開，供管理者及核對通過的失主使用。" android:textColor="@color/home_muted" android:textSize="14sp"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/publishSubmit" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="12dp" android:text="確認發布" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/home_on_green" app:backgroundTint="@color/home_green" app:cornerRadius="14dp" android:onClick="submit"/>
+ </LinearLayout>
 </ScrollView>
