@@ -51,7 +51,7 @@ final class RemoteRepository {
         c.setRequestMethod(post?"POST":"GET");c.setRequestProperty("Accept","application/json");
         if(path.startsWith("/admin/")||path.equals("/logout")){
             if(admin())c.setRequestProperty("Authorization","Bearer "+prefs.getString("token",""));
-        }else if(!path.equals("/login"))c.setRequestProperty("X-Guest-Key",guestKey());
+        }else c.setRequestProperty("X-Guest-Key",guestKey());
         return c;
     }
     private Object request(String path,JSONObject b){
@@ -65,7 +65,7 @@ final class RemoteRepository {
             InputStream source=code>=200&&code<300?c.getInputStream():c.getErrorStream();
             String raw=source==null?"":new String(read(source,12*1024*1024),java.nio.charset.StandardCharsets.UTF_8);
             if(code<200||code>=300){
-                if((code==401||code==403) && path.startsWith("/admin/"))clearSession();
+                if(code==401 && path.startsWith("/admin/"))clearSession();
                 String msg="伺服器拒絕操作 ("+code+")";try{msg=new JSONObject(raw).optString("error",msg);}catch(Exception ignored){}
                 throw new IllegalStateException(msg);
             }
