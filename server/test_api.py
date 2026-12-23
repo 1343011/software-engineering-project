@@ -137,7 +137,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(next(x for x in self.call("/items") if x["id"]==i)["status"],server.DONE)
         self.assertGreaterEqual(len(self.call(f"/admin/items/{i}/history",token=admin)),5)
         self.call("/claims",{"itemId":i,"contact":"two@example.test","reason":"結案"},owner2,expect=409)
-        self.call(f"/admin/items/{i}/reopen",{"reason":"更正"},admin)
+        self.call(f"/admin/items/{i}/reopen",{"expected":server.DONE,"reason":"更正"},admin)
         self.assertEqual(next(x for x in self.call("/items") if x["id"]==i)["status"],server.WAIT)
         self.assertEqual(len(self.call("/my/claims",token=owner1)),1)
     def test_z_linked_notices_and_ownership(self):
@@ -164,11 +164,85 @@ class Integration(unittest.TestCase):
         self.call(f"/admin/items/{f}/return",{"expected":server.READY,"reason":"已核對交還"},admin)
         row=next(x for x in self.call("/my/items",token=owner) if x["id"]==l)
         self.assertEqual((row["status"],row["closedByFoundId"]),(server.DONE,f))
-        self.call(f"/admin/items/{f}/reopen",{"reason":"更正"},admin)
+        self.call(f"/admin/items/{f}/reopen",{"expected":server.DONE,"reason":"更正"},admin)
         self.assertEqual(next(x for x in self.call("/my/items",token=owner) if x["id"]==l)["status"],server.WAIT)
         self.call(f"/my/items/{l}/close",{},owner)
         w=self.call("/items",lost,owner)["id"]
         self.call(f"/my/items/{w}/withdraw",{},owner)
         self.assertNotIn(w,[x["id"] for x in self.call("/items")])
         self.assertEqual(next(x for x in self.call("/my/items",token=owner) if x["id"]==w)["status"],server.WITHDRAWN)
+    def test_reopen_rejects_stale_expected_status(self):
+        _,owner,_,admin,_,_,lid,fid,cid=self.linked_fixture()
+        self.call(f"/admin/claims/{cid}/decide",{"approve":True},admin)
+        self.call(f"/admin/items/{fid}/return",{"expected":server.READY,"reason":"已交還"},admin)
+        self.call(f"/admin/items/{fid}/reopen",{"expected":server.READY,"reason":"過時操作"},admin,409)
+        self.assertEqual(next(i for i in self.call("/items") if i["id"]==fid)["status"],server.DONE)
+        self.call(f"/admin/items/{fid}/reopen",{"expected":server.DONE,"reason":"更正"},admin)
+        self.assertEqual(next(i for i in self.call("/items") if i["id"]==fid)["status"],server.WAIT)
+    def linked_fixture(self):
+        finder, owner, other = self.device(), self.device(), self.device()
+        admin = self.call("/login", {"username":"admin","password":"test-pass-123"})["token"]
+        lost={"type":"遺失","name":"測試雨傘","place":"圖書館","category":"雨具","timeMillis":server.now(),"contact":"qa@example.test"}
+        lid=self.call("/items",lost,owner)["id"]
+        found={**lost,"type":"拾獲","custody":"系辦"}
+        fid=self.call("/items",found,finder)["id"]
+        cid=self.call("/claims",{"itemId":fid,"lostItemId":lid,"contact":"qa@example.test","reason":"測試關聯"},owner)["id"]
+        return finder,owner,other,admin,lost,found,lid,fid,cid
+    def assert_link_closed(self,owner,admin,lid,fid,cid,found_state):
+        claim=next(c for c in self.call("/my/claims",token=owner) if c["id"]==cid)
+        self.assertEqual(claim["reviewState"],server.CANCELLED)
+        self.assertEqual(claim["lostItemId"],lid)
+        self.assertTrue(claim["decisionReason"])
+        self.assertNotIn("pickup",claim)
+        item=next(i for i in self.call("/admin/items",token=admin) if i["id"]==fid)
+        self.assertEqual(item["status"],found_state)
+        h=self.call(f"/admin/items/{fid}/history",token=admin)[0]
+        self.assertEqual(h["action"],"關聯公告結案，認領申請結案")
+        self.assertEqual(h["newStatus"],found_state)
+        self.assertTrue(h["reason"])
+        self.call(f"/admin/claims/{cid}/decide",{"approve":True},admin,409)
+    def test_self_found_closes_linked_request(self):
+        _,owner,other,admin,_,_,lid,fid,cid=self.linked_fixture()
+        self.call(f"/my/items/{lid}/close",{},other,403)
+        self.call(f"/my/items/{lid}/close",{},owner)
+        self.assertEqual(next(i for i in self.call("/my/items",token=owner) if i["id"]==lid)["status"],server.DONE)
+        self.assert_link_closed(owner,admin,lid,fid,cid,server.WAIT)
+    def test_self_found_preserves_other_pending_claim(self):
+        _,owner,other,admin,_,_,lid,fid,cid=self.linked_fixture()
+        oid=self.call("/claims",{"itemId":fid,"contact":"qa2@example.test","reason":"其他申請"},other)["id"]
+        self.call(f"/my/items/{lid}/close",{},owner)
+        self.assert_link_closed(owner,admin,lid,fid,cid,server.REVIEW)
+        self.assertEqual(next(c for c in self.call("/my/claims",token=other) if c["id"]==oid)["reviewState"],server.REQUEST)
+        self.call(f"/admin/claims/{oid}/decide",{"approve":True},admin)
+    def test_withdraw_and_admin_return_lost_close_linked_requests(self):
+        for action in ("withdraw","return"):
+            with self.subTest(action=action):
+                _,owner,_,admin,_,_,lid,fid,cid=self.linked_fixture()
+                if action=="withdraw":
+                    self.call(f"/my/items/{lid}/withdraw",{},owner)
+                else:
+                    self.call(f"/admin/items/{lid}/return",{"expected":server.WAIT,"reason":"現場確認找回"},admin)
+                self.assert_link_closed(owner,admin,lid,fid,cid,server.WAIT)
+    def test_linked_return_closes_alternative_linked_requests(self):
+        finder,owner,_,admin,_,found,lid,fid,cid=self.linked_fixture()
+        fid2=self.call("/items",found,finder)["id"]
+        cid2=self.call("/claims",{"itemId":fid2,"lostItemId":lid,"contact":"qa@example.test","reason":"另一可能物品"},owner)["id"]
+        self.call(f"/admin/claims/{cid}/decide",{"approve":True},admin)
+        self.call(f"/my/items/{lid}/close",{},owner,409)
+        self.call(f"/my/items/{lid}/withdraw",{},owner,409)
+        self.call(f"/admin/items/{fid}/return",{"expected":server.READY,"reason":"已完成交還"},admin)
+        self.assert_link_closed(owner,admin,lid,fid2,cid2,server.WAIT)
+        self.assertEqual(next(c for c in self.call("/my/claims",token=owner) if c["id"]==cid)["reviewState"],server.CLOSED)
+    def test_demo_data(self):
+        import demo_data
+        from collections import Counter
+        original=server.DB; path=Path(self.tmp.name)/"demo.db"
+        try:
+            demo_data.seed(path,"test-pass-123")
+            with server.connect() as c:
+                states=Counter(r["status"] for r in c.execute("SELECT status FROM items"))
+                self.assertEqual(states,{server.WAIT:5,server.REVIEW:1,server.READY:1,server.DONE:2,server.WITHDRAWN:1})
+                self.assertFalse(c.execute("SELECT 1 FROM items WHERE id NOT IN (SELECT itemId FROM history)").fetchone())
+            with self.assertRaises(SystemExit): demo_data.seed(path,"test-pass-123")
+        finally: server.DB=original
 if __name__=="__main__":unittest.main(verbosity=2)

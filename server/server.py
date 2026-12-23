@@ -213,6 +213,9 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 if act=="close" and i["type"]!="遺失": fail("拾獲物品須由管理者確認交還",409)
                 c.execute("UPDATE items SET status=? WHERE id=?",(DONE if act=="close" else WITHDRAWN,iid))
+            if i["type"]=="遺失" and act in ("close","withdraw"):
+                reason="失主已自行找回物品" if act=="close" else "發布者已撤回遺失公告"
+                cancel_linked_pending(c,u,iid,reason)
             history(c,u,i,get_item(c,iid),{"edit":"發布者修改","close":"失主自行找回","withdraw":"發布者撤回"}[act]);return {"ok":True}
         match=re.fullmatch(r"/my/claims/(\d+)/cancel",p)
         if match and m=="POST":
@@ -241,13 +244,8 @@ class Handler(BaseHTTPRequestHandler):
                         if i["type"]=="遺失" and c.execute("SELECT 1 FROM claims WHERE lostItemId=? AND reviewState=?",(iid,APPROVED)).fetchone():
                             fail("已有安排領取，請先從拾獲公告取消領取安排",409)
                         c.execute("UPDATE claims SET reviewState=?,decisionReason=? WHERE itemId=? AND reviewState IN (?,?)",(CANCELLED,"公告已由管理者下架",iid,REQUEST,APPROVED))
-                        # Preserve links and historical records; cancel affected pending claims.
-                        for linked in c.execute("SELECT DISTINCT itemId FROM claims WHERE lostItemId=? AND reviewState=?",(iid,REQUEST)).fetchall():
-                            other=get_item(c,linked["itemId"])
-                            c.execute("UPDATE claims SET reviewState=?,decisionReason=? WHERE lostItemId=? AND itemId=? AND reviewState=?",(CANCELLED,"關聯的遺失公告已下架，仍可重新提出獨立申請",iid,other["id"],REQUEST))
-                            if other["status"]==REVIEW and not pending(c,other["id"]):
-                                c.execute("UPDATE items SET status=? WHERE id=?",(WAIT,other["id"]))
-                            history(c,u,other,get_item(c,other["id"]),"關聯公告下架，認領申請結案")
+                        if i["type"]=="遺失":
+                            cancel_linked_pending(c,u,iid,"關聯的遺失公告已下架，仍可重新提出獨立申請")
                         c.execute("UPDATE items SET status=? WHERE id=?",(WITHDRAWN,iid))
                         history(c,u,i,get_item(c,iid),"管理者下架",reason);return {"ok":True}
                     if act=="return":
@@ -259,12 +257,15 @@ class Handler(BaseHTTPRequestHandler):
                             if lost["status"]!=WAIT: fail("關聯公告狀態已變更，請重新核對",409)
                             c.execute("UPDATE items SET status=?,closedByFoundId=? WHERE id=?",(DONE,iid,lost["id"]))
                             history(c,u,lost,get_item(c,lost["id"]),"關聯物品交還",reason)
+                            cancel_linked_pending(c,u,lost["id"],"關聯遺失公告已完成交還",exclude_item_id=iid)
                         if i["status"]==WAIT and pending(c,iid): fail("請先完成審核",409)
+                        if i["type"]=="遺失":
+                            cancel_linked_pending(c,u,iid,"關聯遺失公告已由管理者確認找回")
                         c.execute("UPDATE claims SET reviewState=?,decisionReason=? WHERE itemId=? AND reviewState=?",(CLOSED,reason,iid,APPROVED))
                         c.execute("UPDATE claims SET reviewState=?,decisionReason=? WHERE itemId=? AND reviewState=?",(CANCELLED,reason,iid,REQUEST))
                         state=DONE
                     elif act=="reopen":
-                        if i["status"] not in (READY,DONE): fail("目前不可重新開放",409)
+                        if i["status"]!=b.get("expected") or i["status"] not in (READY,DONE): fail("狀態已變更或目前不可重新開放",409)
                         if i["closedByFoundId"]: fail("請從關聯的拾獲物品重新開放",409)
                         for lost in c.execute("SELECT * FROM items WHERE closedByFoundId=? AND status=?",(iid,DONE)).fetchall():
                             c.execute("UPDATE items SET status=?,closedByFoundId=NULL WHERE id=?",(WAIT,lost["id"]))
@@ -290,6 +291,18 @@ class Handler(BaseHTTPRequestHandler):
                 c.execute("UPDATE items SET status=? WHERE id=?",(state,i["id"]));history(c,u,i,get_item(c,i["id"]),"核對通過" if approve else "退回認領",reason);return {"ok":True}
         fail("找不到功能",404)
 def pending(c,i): return c.execute("SELECT count(*) FROM claims WHERE itemId=? AND reviewState=?",(i,REQUEST)).fetchone()[0]
+def cancel_linked_pending(c,u,lost_id,reason,exclude_item_id=None):
+    """Cancel obsolete linked requests inside the caller's existing transaction."""
+    rows=c.execute("SELECT DISTINCT itemId FROM claims WHERE lostItemId=? AND reviewState=?",(lost_id,REQUEST)).fetchall()
+    for row in rows:
+        found_id=row["itemId"]
+        if found_id==exclude_item_id:
+            continue  # Current return handler closes its own remaining requests.
+        before=get_item(c,found_id)
+        c.execute("UPDATE claims SET reviewState=?,decisionReason=? WHERE lostItemId=? AND itemId=? AND reviewState=?",(CANCELLED,reason,lost_id,found_id,REQUEST))
+        if before["status"]==REVIEW and not pending(c,found_id):
+            c.execute("UPDATE items SET status=? WHERE id=?",(WAIT,found_id))
+        history(c,u,before,get_item(c,found_id),"關聯公告結案，認領申請結案",reason)
 if __name__=="__main__":
     parser=argparse.ArgumentParser();parser.add_argument("--host",default="127.0.0.1");parser.add_argument("--port",type=int,default=8765);parser.add_argument("--create-admin");args=parser.parse_args()
     init()

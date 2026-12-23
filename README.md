@@ -7,16 +7,26 @@
 - `server/`：共用資料的伺服器（Python、SQLite）
 
 ## 啟動伺服器
-需要 Python 3。在專案根目錄的 Terminal 執行：
+需要 Python 3.10 以上（可用 `python3 --version` 確認；版本較舊時，第一行改用 `python3.12` 等指令）。在專案根目錄的 Terminal 執行：
 
 ```
-python3 -m venv .venv
-.venv/bin/pip install -r server/requirements.txt
-.venv/bin/python server/server.py --create-admin admin   # 只需第一次，密碼至少 8 字元
-.venv/bin/python server/server.py
+python3 -m venv server/.venv
+server/.venv/bin/pip install -r server/requirements.txt
+server/.venv/bin/python server/server.py --create-admin admin   # 只需第一次，密碼至少 8 字元
+server/.venv/bin/python server/server.py
 ```
 
 伺服器位址是 `127.0.0.1:8765`，模擬器用預設的 `http://10.0.2.2:8765` 就能連上。
+
+## 展示資料
+建立獨立的展示資料庫，內含各種狀態的虛構物品，不影響正式的 `campus.db`：
+
+```
+server/.venv/bin/python server/demo_data.py                      # 只需第一次，會請你設定管理者密碼
+CAMPUS_DB=server/demo.db server/.venv/bin/python server/server.py
+```
+
+展示完按 `Ctrl+C` 停止，再用原本的指令啟動，即回到正式資料。
 
 ## 執行 App
 用 Android Studio 開啟專案，選模擬器後按 Run。
@@ -32,7 +42,7 @@ python3 -m venv .venv
 
 ## 測試
 ```
-.venv/bin/python server/test_api.py
+server/.venv/bin/python server/test_api.py
 ```
 App 的裝置測試在 `app/src/androidTest`，可在 Android Studio 中執行。
 

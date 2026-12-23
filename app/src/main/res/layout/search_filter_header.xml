@@ -47,6 +47,6 @@
  <com.google.android.material.button.MaterialButton android:id="@+id/btnSearch" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="10dp" android:text="搜尋物品" android:textSize="16sp" android:textStyle="bold" android:textColor="@color/home_on_green" app:backgroundTint="@color/home_green" app:cornerRadius="14dp" app:icon="@drawable/home_ic_search" app:iconTint="@color/home_on_green" app:iconGravity="textStart"/>
  </LinearLayout></com.google.android.material.card.MaterialCardView>
  </LinearLayout>
- <com.google.android.material.button.MaterialButton android:id="@+id/searchPublishLost" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="48dp" android:text="找不到物品？發布遺失資訊" android:textColor="@color/home_green"/>
+ <com.google.android.material.button.MaterialButton android:id="@+id/searchPublishLost" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="48dp" android:text="找不到物品？發布遺失資訊" android:textColor="@color/home_icon"/>
  <TextView android:id="@+id/tvResultCount" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:layout_marginBottom="8dp"  android:text="搜尋結果：0 筆" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/home_ink"/>
 </LinearLayout>

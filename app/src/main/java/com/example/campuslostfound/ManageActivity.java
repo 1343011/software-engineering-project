@@ -143,7 +143,7 @@ public class ManageActivity extends KeyboardActivity {
             if (DONE.equals(i.status)) {
                 new MaterialAlertDialogBuilder(this).setTitle(DONE.equals(i.status) ? "更正已領回狀態？" : "取消領取安排？")
                     .setMessage("物品將回到待認領或審核中，原申請及歷程保留。")
-                    .setNegativeButton("取消",null).setPositiveButton("確認",(d,w)->reasonDialog("重新開放原因",reason->database.reopen(i.id,reason))).show();
+                    .setNegativeButton("取消",null).setPositiveButton("確認",(d,w)->reasonDialog("重新開放原因",reason->database.reopen(i.id,i.status,reason))).show();
             } else confirmQuickReturn(i);
         });
         findViewById(R.id.manageCancelPickup).setOnClickListener(v -> {
@@ -151,7 +151,7 @@ public class ManageActivity extends KeyboardActivity {
             Item i=editingItem;
             new MaterialAlertDialogBuilder(this).setTitle("取消領取安排？")
                 .setMessage("已通過的申請將結案；其他待審核申請保留。")
-                .setNegativeButton("取消",null).setPositiveButton("確認",(d,w)->reasonDialog("取消領取原因",reason->database.reopen(i.id,reason))).show();
+                .setNegativeButton("取消",null).setPositiveButton("確認",(d,w)->reasonDialog("取消領取原因",reason->database.reopen(i.id,i.status,reason))).show();
         });
         findViewById(R.id.manageReadyCard).setOnClickListener(v -> toggleFilter(R.id.manageFilterReady));
         sortButton = findViewById(R.id.manageSort);
@@ -225,6 +225,8 @@ public class ManageActivity extends KeyboardActivity {
         out.putString("manage_query", input(searchInput));
         if (editingItem != null && !saving) {
             out.putInt("edit_id", editingItem.id);
+        } else if (pendingRestore != null) {
+            out.putInt("edit_id", pendingRestore.getInt("edit_id")); // 尚未載完又旋轉
         }
     }
 
@@ -254,6 +256,7 @@ public class ManageActivity extends KeyboardActivity {
                     requestCounts.clear(); requestCounts.putAll(counts);
                     renderList();
                     restoreEditor();
+                    refreshEditor();
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
@@ -277,6 +280,18 @@ public class ManageActivity extends KeyboardActivity {
                 openEditor(item);
                 return;
             }
+        }
+    }
+
+    /** 詳情頁開啟時若資料已被他人變更，換成最新內容，避免持續用過時狀態操作。 */
+    private void refreshEditor() {
+        if (editingItem == null || saving) return;
+        for (Item item : allItems) {
+            if (item.id != editingItem.id) continue;
+            if (!java.util.Objects.equals(item.status, editingItem.status)
+                    || !java.util.Objects.equals(item.name, editingItem.name)
+                    || !java.util.Objects.equals(item.place, editingItem.place)) openEditor(item);
+            return;
         }
     }
 
