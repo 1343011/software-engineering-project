@@ -76,7 +76,7 @@ public class SearchActivity extends KeyboardActivity {
 
         listResults = findViewById(R.id.listResults);
         android.view.View header = findViewById(R.id.searchFilterHeader);
-        lostNotices="遺失".equals(getIntent().getStringExtra("search_type"));
+        lostNotices=Status.LOST.equals(getIntent().getStringExtra("search_type"));
         ((TextView)header.findViewById(R.id.searchTitle)).setText(lostNotices?"查找失主":"尋找失物");
         ((TextView)header.findViewById(R.id.searchSubtitle)).setText(lostNotices?"查看其他人發布的遺失公告。":getIntent().hasExtra("related_lost_id")?"可能相符的物品優先排列，請核對特徵。":"查看其他人拾獲的物品。");
         android.view.View advanced=header.findViewById(R.id.searchAdvancedPanel);
@@ -97,7 +97,7 @@ public class SearchActivity extends KeyboardActivity {
         ((Button)header.findViewById(R.id.searchPublishLost)).setText(lostNotices?"發布拾獲物品":"找不到物品？發布遺失公告");
         header.findViewById(R.id.searchPublishLost).setOnClickListener(v->{
             android.content.Intent i=new android.content.Intent(this,PublishActivity.class);
-            i.putExtra("home_publish_type",lostNotices?"拾獲":"遺失"); startActivity(i);
+            i.putExtra("home_publish_type",lostNotices?Status.FOUND:Status.LOST); startActivity(i);
         });
         timeChips = header.findViewById(R.id.searchTimeChips);
         tvResultCount = header.findViewById(R.id.tvResultCount);
@@ -271,8 +271,8 @@ public class SearchActivity extends KeyboardActivity {
 
         String locationFilter=editSearchPlace.getText().toString().trim().toLowerCase(Locale.ROOT);
         int selectedType = typeChips.getCheckedChipId();
-        String type = selectedType == R.id.searchTypeLost ? "遺失"
-                : selectedType == R.id.searchTypeFound ? "拾獲" : "全部";
+        String type = selectedType == R.id.searchTypeLost ? Status.LOST
+                : selectedType == R.id.searchTypeFound ? Status.FOUND : "全部";
         int time = timeChips.getCheckedChipId();
         String category=CategoryOptions.selected(categories);
         boolean showDone=includeDone.isChecked();
@@ -343,13 +343,13 @@ public class SearchActivity extends KeyboardActivity {
                                     && item.timeMillis <= endTime);
 
                     boolean categoryMatch=category==null||"全部".equals(category)||category.equals(item.category)||("其他".equals(category)&&item.category==null);
-                    if (keywordMatch && place.toLowerCase(Locale.ROOT).contains(locationFilter) && typeMatch && timeMatch && categoryMatch && (showDone||!"已領回".equals(item.status))) {
+                    if (keywordMatch && place.toLowerCase(Locale.ROOT).contains(locationFilter) && typeMatch && timeMatch && categoryMatch && (showDone||!Status.DONE.equals(item.status))) {
 
                         results.add(item);
                     }
                 }
 
-                results.sort((a,b)->{int state=Boolean.compare(!Workflow.WAIT.equals(a.status),!Workflow.WAIT.equals(b.status));return state!=0?state:Integer.compare(matchScore(b),matchScore(a));});
+                results.sort((a,b)->{int state=Boolean.compare(!Status.WAIT.equals(a.status),!Status.WAIT.equals(b.status));return state!=0?state:Integer.compare(matchScore(b),matchScore(a));});
                 runOnUiThread(() -> {
 
                     if (isFinishing() || isDestroyed() || generation != searchGeneration) return;
@@ -397,13 +397,13 @@ public class SearchActivity extends KeyboardActivity {
             ((TextView) view.findViewById(R.id.searchItemPlace)).setText("地點：" + (item.place == null ? "" : item.place));
             ((TextView) view.findViewById(R.id.searchItemTime)).setText("時間：" + formatter.format(new Date(item.timeMillis)));
             TextView status = view.findViewById(R.id.searchItemStatus);
-            boolean done = "已領回".equals(item.status);
-            status.setText(Workflow.displayStatus(item));
+            boolean done = Status.DONE.equals(item.status);
+            status.setText(Status.display(item));
             status.setBackgroundResource(done ? R.drawable.ui_badge_done : R.drawable.ui_badge_pending);
             status.setTextColor(androidx.core.content.ContextCompat.getColor(SearchActivity.this,
                     done ? R.color.manage_done_ink : R.color.manage_pending_ink));
-            if(Workflow.REVIEW.equals(item.status)||Workflow.READY.equals(item.status)){
-                boolean ready=Workflow.READY.equals(item.status);
+            if(Status.REVIEW.equals(item.status)||Status.READY.equals(item.status)){
+                boolean ready=Status.READY.equals(item.status);
                 android.graphics.drawable.GradientDrawable badge=new android.graphics.drawable.GradientDrawable();
                 badge.setCornerRadius(100f);badge.setColor(ContextCompat.getColor(SearchActivity.this,ready?R.color.manage_ready_bg:R.color.manage_review_bg));
                 status.setBackground(badge);status.setTextColor(ContextCompat.getColor(SearchActivity.this,ready?R.color.manage_ready_ink:R.color.manage_review_ink));
@@ -433,16 +433,16 @@ public class SearchActivity extends KeyboardActivity {
         photo.setLayoutParams(new android.widget.LinearLayout.LayoutParams(-1,(int)(180*getResources().getDisplayMetrics().density)));
         photo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);panel.addView(photo);loadPhoto(i.photoPath,photo,640);
         android.widget.TextView details=new android.widget.TextView(this);details.setTextSize(16);
-        details.setText("物品類別："+(i.category==null?"未分類":i.category)+"\n地點："+i.place+"\n時間："+rangeFormat.format(new Date(i.timeMillis))+"\n狀態："+Workflow.displayStatus(i)
-                +(myItemIds.contains(i.id)?"\n這是你發布的公告":"拾獲".equals(i.type)?"\n核對通過後可在我的認領紀錄查看領取方式":""));panel.addView(details);
+        details.setText("物品類別："+(i.category==null?"未分類":i.category)+"\n地點："+i.place+"\n時間："+rangeFormat.format(new Date(i.timeMillis))+"\n狀態："+Status.display(i)
+                +(myItemIds.contains(i.id)?"\n這是你發布的公告":Status.FOUND.equals(i.type)?"\n核對通過後可在我的認領紀錄查看領取方式":""));panel.addView(details);
         com.google.android.material.dialog.MaterialAlertDialogBuilder dialog=new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle(i.name).setView(panel).setNegativeButton("關閉",null);
         boolean own=myItemIds.contains(i.id);
-        if(!own&&Workflow.accepting(i))dialog.setPositiveButton("申請認領",(d,w)->{
+        if(!own&&Status.accepting(i))dialog.setPositiveButton("申請認領",(d,w)->{
             android.content.Intent intent=new android.content.Intent(this,ClaimActivity.class);
             intent.putExtra("itemId",i.id);intent.putExtra("itemName",i.name);intent.putExtra("related_lost_id",getIntent().getIntExtra("related_lost_id",0));intent.putExtra("related_lost_label",getIntent().getStringExtra("match_name")+" · "+getIntent().getStringExtra("match_place"));startActivity(intent);
         });
-        else if(!own&&"遺失".equals(i.type)&&!Workflow.DONE.equals(i.status))dialog.setPositiveButton("我可能撿到了這件物品",(d,w)->{android.content.Intent intent=new android.content.Intent(this,PublishActivity.class);intent.putExtra("home_publish_type","拾獲");intent.putExtra("suggested_name",i.name);intent.putExtra("suggested_category",i.category);intent.putExtra("source_lost_id",i.id);startActivity(intent);});
+        else if(!own&&Status.LOST.equals(i.type)&&!Status.DONE.equals(i.status))dialog.setPositiveButton("我可能撿到了這件物品",(d,w)->{android.content.Intent intent=new android.content.Intent(this,PublishActivity.class);intent.putExtra("home_publish_type",Status.FOUND);intent.putExtra("suggested_name",i.name);intent.putExtra("suggested_category",i.category);intent.putExtra("source_lost_id",i.id);startActivity(intent);});
         dialog.show();
     }
 

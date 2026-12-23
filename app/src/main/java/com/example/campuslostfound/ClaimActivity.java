@@ -85,7 +85,7 @@ public class ClaimActivity extends KeyboardActivity {
         linkHelp.setTextColor(androidx.core.content.ContextCompat.getColor(this,R.color.home_muted));
         linkHelp.setTextSize(14);container.addView(linkHelp,container.indexOfChild(link)+1);
         link.setOnClickListener(v->{link.setEnabled(false);new Thread(()->{
-            try{java.util.List<Item> list=new java.util.ArrayList<>();for(Item x:new RemoteRepository(this).items("/my/items"))if("遺失".equals(x.type)&&Workflow.WAIT.equals(x.status))list.add(x);
+            try{java.util.List<Item> list=new java.util.ArrayList<>();for(Item x:new RemoteRepository(this).items("/my/items"))if(Status.LOST.equals(x.type)&&Status.WAIT.equals(x.status))list.add(x);
                 runOnUiThread(()->{if(isFinishing()||isDestroyed())return;link.setEnabled(true);
                     String[] rows=new String[list.size()+1];rows[0]="沒有／不連結遺失公告";int selected=0;
                     for(int k=0;k<list.size();k++){Item x=list.get(k);rows[k+1]=x.name+" · "+x.place+" · "+new SimpleDateFormat("MM/dd HH:mm",Locale.TAIWAN).format(new java.util.Date(x.timeMillis)); // 日期用來區分同名公告

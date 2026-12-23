@@ -47,10 +47,6 @@ import java.util.concurrent.Executors;
 
 public class ManageActivity extends KeyboardActivity {
 
-    private static final String PENDING = "待認領";
-    private static final String READY = "待領取";
-    private static final String REVIEW = "審核中";
-    private static final String DONE = "已領回";
 
     private final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService photoExecutor = Executors.newFixedThreadPool(2);
@@ -140,14 +136,14 @@ public class ManageActivity extends KeyboardActivity {
         actionButton.setOnClickListener(v -> {
             if (editingItem == null) return;
             Item i = editingItem;
-            if (DONE.equals(i.status)) {
-                new MaterialAlertDialogBuilder(this).setTitle(DONE.equals(i.status) ? "更正已領回狀態？" : "取消領取安排？")
+            if (Status.DONE.equals(i.status)) {
+                new MaterialAlertDialogBuilder(this).setTitle(Status.DONE.equals(i.status) ? "更正已領回狀態？" : "取消領取安排？")
                     .setMessage("物品將回到待認領或審核中，原申請及歷程保留。")
                     .setNegativeButton("取消",null).setPositiveButton("確認",(d,w)->reasonDialog("重新開放原因",reason->database.reopen(i.id,i.status,reason))).show();
             } else confirmQuickReturn(i);
         });
         findViewById(R.id.manageCancelPickup).setOnClickListener(v -> {
-            if (editingItem == null || !READY.equals(editingItem.status)) return;
+            if (editingItem == null || !Status.READY.equals(editingItem.status)) return;
             Item i=editingItem;
             new MaterialAlertDialogBuilder(this).setTitle("取消領取安排？")
                 .setMessage("已通過的申請將結案；其他待審核申請保留。")
@@ -243,7 +239,7 @@ public class ManageActivity extends KeyboardActivity {
                 List<Item> result = database.items("/admin/items");
                 java.util.HashMap<Integer,Integer> counts = new java.util.HashMap<>();
                 for (Claim c : database.claims("/admin/claims")) {
-                    if (Workflow.REQUEST.equals(Workflow.claimState(c)))
+                    if (Status.REQUEST.equals(Status.ofClaim(c)))
                         counts.put(c.itemId,counts.getOrDefault(c.itemId,0)+1);
                 }
                 runOnUiThread(() -> {
@@ -312,24 +308,24 @@ public class ManageActivity extends KeyboardActivity {
         int selection = filter.getCheckedChipId();
         String query = input(searchInput).trim().toLowerCase(Locale.ROOT);
         for (Item item : allItems) {
-            if (PENDING.equals(item.status)) waiting++;
-            if (DONE.equals(item.status)) returned++;
-            if (REVIEW.equals(item.status)) reviewing++;
-            if (READY.equals(item.status)) ready++;
-            int count = Workflow.accepting(item) ? requestCounts.getOrDefault(item.id,0) : 0;
+            if (Status.WAIT.equals(item.status)) waiting++;
+            if (Status.DONE.equals(item.status)) returned++;
+            if (Status.REVIEW.equals(item.status)) reviewing++;
+            if (Status.READY.equals(item.status)) ready++;
+            int count = Status.accepting(item) ? requestCounts.getOrDefault(item.id,0) : 0;
             requests += count;
             if (onlyRequests && count == 0) continue;
-            if (selection == R.id.manageFilterReady && !READY.equals(item.status)) continue;
-            if (selection == R.id.manageFilterPending && !PENDING.equals(item.status)) continue;
-            if (selection == R.id.manageFilterReview && !REVIEW.equals(item.status)) continue;
-            if (selection == R.id.manageFilterDone && !DONE.equals(item.status)) continue;
+            if (selection == R.id.manageFilterReady && !Status.READY.equals(item.status)) continue;
+            if (selection == R.id.manageFilterPending && !Status.WAIT.equals(item.status)) continue;
+            if (selection == R.id.manageFilterReview && !Status.REVIEW.equals(item.status)) continue;
+            if (selection == R.id.manageFilterDone && !Status.DONE.equals(item.status)) continue;
             if (!query.isEmpty() && !value(item.name).toLowerCase(Locale.ROOT).contains(query)
                     && !value(item.place).toLowerCase(Locale.ROOT).contains(query)
                     && !String.valueOf(item.id).contains(query)) continue;
             visibleItems.add(item);
         }
         visibleItems.sort((a,b) -> {
-            int priority=Boolean.compare(!REVIEW.equals(a.status),!REVIEW.equals(b.status));if(priority!=0)return priority;
+            int priority=Boolean.compare(!Status.REVIEW.equals(a.status),!Status.REVIEW.equals(b.status));if(priority!=0)return priority;
             int comparison = Long.compare(a.timeMillis,b.timeMillis);
             if (comparison == 0) comparison = Integer.compare(a.id,b.id);
             return oldestFirst ? comparison : -comparison;
@@ -365,13 +361,13 @@ public class ManageActivity extends KeyboardActivity {
                 + (item.sourceLostId>0?"\n可能關聯遺失公告 #"+item.sourceLostId:"") + (item.closedByFoundId>0?"\n由拾獲物品 #"+item.closedByFoundId+" 結案":"")
                 + (item.custody==null?"":"\n保管方式："+item.custody) + (item.publisherContact==null?"":"\n刊登者聯絡："+item.publisherContact));
         renderStatusNote();
-        actionButton.setVisibility((PENDING.equals(item.status)||READY.equals(item.status)||DONE.equals(item.status))?View.VISIBLE:View.GONE);
+        actionButton.setVisibility((Status.WAIT.equals(item.status)||Status.READY.equals(item.status)||Status.DONE.equals(item.status))?View.VISIBLE:View.GONE);
         MaterialButton claimsButton=findViewById(R.id.manageClaims);
-        claimsButton.setVisibility("拾獲".equals(item.type)?View.VISIBLE:View.GONE);
-        claimsButton.setText(REVIEW.equals(item.status)?"認領申請（查看與審核）":"查看認領紀錄");
-        actionButton.setText(DONE.equals(item.status) ? "更正已領回狀態" : "確認實際交還");
-        findViewById(R.id.manageWithdraw).setVisibility((PENDING.equals(item.status)||REVIEW.equals(item.status)||READY.equals(item.status))?View.VISIBLE:View.GONE);
-        findViewById(R.id.manageCancelPickup).setVisibility(READY.equals(item.status)?View.VISIBLE:View.GONE);
+        claimsButton.setVisibility(Status.FOUND.equals(item.type)?View.VISIBLE:View.GONE);
+        claimsButton.setText(Status.REVIEW.equals(item.status)?"認領申請（查看與審核）":"查看認領紀錄");
+        actionButton.setText(Status.DONE.equals(item.status) ? "更正已領回狀態" : "確認實際交還");
+        findViewById(R.id.manageWithdraw).setVisibility((Status.WAIT.equals(item.status)||Status.REVIEW.equals(item.status)||Status.READY.equals(item.status))?View.VISIBLE:View.GONE);
+        findViewById(R.id.manageCancelPickup).setVisibility(Status.READY.equals(item.status)?View.VISIBLE:View.GONE);
         boolean hasPhoto = item.photoPath != null && !item.photoPath.isEmpty();
         ViewGroup.LayoutParams photoParams = editPhotoCard.getLayoutParams();
         photoParams.height = dp(hasPhoto ? 160 : 52);
@@ -392,9 +388,9 @@ public class ManageActivity extends KeyboardActivity {
 
     // 直接從管理清單更新狀態，不寫入名稱或地點。
     private void confirmQuickReturn(Item item) {
-        if (saving || !(PENDING.equals(item.status) || READY.equals(item.status))) return;
+        if (saving || !(Status.WAIT.equals(item.status) || Status.READY.equals(item.status))) return;
         hideKeyboard();
-        if (PENDING.equals(item.status) && "拾獲".equals(item.type)) { directReturnDialog(item); return; }
+        if (Status.WAIT.equals(item.status) && Status.FOUND.equals(item.type)) { directReturnDialog(item); return; }
         new MaterialAlertDialogBuilder(this).setTitle("確認實際交還")
                 .setMessage("「" + value(item.name) + "」已交還給失主？此操作將結案其他尚未處理的申請。")
                 .setNegativeButton("取消",null)
@@ -511,13 +507,13 @@ public class ManageActivity extends KeyboardActivity {
                 List<Claim> claims = database.claims("/admin/items/"+id+"/claims");
                 runOnUiThread(() -> {
                     if (!active() || editingItem == null || editingItem.id != id) return;
-                    claims.sort((a,b)->Boolean.compare(!Workflow.REQUEST.equals(Workflow.claimState(a)), !Workflow.REQUEST.equals(Workflow.claimState(b))));
+                    claims.sort((a,b)->Boolean.compare(!Status.REQUEST.equals(Status.ofClaim(a)), !Status.REQUEST.equals(Status.ofClaim(b))));
                     if (claims.size()==1) { showClaimDetail(claims.get(0)); return; }
                     String[] rows = new String[claims.size()];
                     for (int i = 0; i < claims.size(); i++) {
                         Claim c = claims.get(i);
-                        rows[i] = "申請 #" + c.id + " · " + Workflow.claimState(c) + "\n" + formatter.format(new Date(c.createdAt))
-                                + "\n認領說明：" + value(c.reason) + "\n點選查看詳情" + (Workflow.REQUEST.equals(Workflow.claimState(c)) && Workflow.accepting(editingItem) ? "及審核" : "");
+                        rows[i] = "申請 #" + c.id + " · " + Status.ofClaim(c) + "\n" + formatter.format(new Date(c.createdAt))
+                                + "\n認領說明：" + value(c.reason) + "\n點選查看詳情" + (Status.REQUEST.equals(Status.ofClaim(c)) && Status.accepting(editingItem) ? "及審核" : "");
                     }
                     MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this)
                             .setTitle("認領申請（" + rows.length + " 筆）").setPositiveButton("關閉", null);
@@ -530,7 +526,7 @@ public class ManageActivity extends KeyboardActivity {
     }
 
     private void showClaimDetail(Claim c) {
-        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this).setTitle("認領申請 #" + c.id + " · " + Workflow.claimState(c))
+        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this).setTitle("認領申請 #" + c.id + " · " + Status.ofClaim(c))
                 .setMessage("聯絡方式：" + displayValue(c.contact)
                         + "\n認領說明：" + displayValue(c.reason)
                         + "\n外觀：" + displayValue(c.appearance)
@@ -545,10 +541,10 @@ public class ManageActivity extends KeyboardActivity {
                         + " · " + value(c.lostItemPlace)
                         : ""))
                 .setNeutralButton("關閉",null);
-        if (editingItem != null && Workflow.accepting(editingItem) && Workflow.REQUEST.equals(Workflow.claimState(c))) {
+        if (editingItem != null && Status.accepting(editingItem) && Status.REQUEST.equals(Status.ofClaim(c))) {
             dialog.setPositiveButton("核對通過",(d,w)-> new MaterialAlertDialogBuilder(this)
                 .setTitle("安排領取？").setMessage("通過後物品變為待領取；請確認申請人與關聯公告正確，實際交還時才結案。")
-                .setNegativeButton("取消",null).setPositiveButton("確認",(a,b)->performWorkflow(()->database.decide(c.id,true,"核對通過"))).show());
+                .setNegativeButton("取消",null).setPositiveButton("確認",(a,b)->performWorkflow(()->database.decide(c.id,true,Status.APPROVED))).show());
             dialog.setNegativeButton("退回申請",(d,w)->reasonDialog("退回原因",reason->database.decide(c.id,false,reason)));
         }
         dialog.show();
@@ -624,15 +620,15 @@ public class ManageActivity extends KeyboardActivity {
 
     private void styleStatus(TextView badge, String status) {
         int bg = R.color.manage_soft, fg = R.color.manage_muted;
-        if (PENDING.equals(status)) {
+        if (Status.WAIT.equals(status)) {
             bg = R.color.manage_pending_bg;
             fg = R.color.manage_pending_ink;
-        } else if (REVIEW.equals(status)) {
+        } else if (Status.REVIEW.equals(status)) {
             bg = R.color.manage_review_bg;
             fg = R.color.manage_review_ink;
-        } else if (READY.equals(status)) {
+        } else if (Status.READY.equals(status)) {
             bg = R.color.manage_ready_bg; fg = R.color.manage_ready_ink;
-        } else if (DONE.equals(status)) {
+        } else if (Status.DONE.equals(status)) {
             bg = R.color.manage_done_bg;
             fg = R.color.manage_done_ink;
         }
@@ -696,18 +692,18 @@ public class ManageActivity extends KeyboardActivity {
             place.setText("地點：" + value(item.place));
             meta.setText(value(item.type) + " · " + formatter.format(new Date(item.timeMillis))
                     + (requestCounts.getOrDefault(item.id,0)>0 ? "\n待審核 " + requestCounts.get(item.id) + " 筆" : ""));
-            styleStatus(status, item.status); status.setText(Workflow.displayStatus(item));
+            styleStatus(status, item.status); status.setText(Status.display(item));
             TextView cardId = row.findViewById(R.id.manageCardId);
             cardId.setText("#" + item.id);
             MaterialButton edit = row.findViewById(R.id.manageCardEdit);
             MaterialButton quick = row.findViewById(R.id.manageCardQuickReturn);
             edit.setOnClickListener(v -> openEditor(item));
             edit.setEnabled(!saving);
-            quick.setVisibility((PENDING.equals(item.status) || READY.equals(item.status) || REVIEW.equals(item.status)) ? View.VISIBLE : View.GONE);
-            quick.setText(REVIEW.equals(item.status) ? "處理申請" : "確認交還");
+            quick.setVisibility((Status.WAIT.equals(item.status) || Status.READY.equals(item.status) || Status.REVIEW.equals(item.status)) ? View.VISIBLE : View.GONE);
+            quick.setText(Status.REVIEW.equals(item.status) ? "處理申請" : "確認交還");
             row.setOnClickListener(v -> openEditor(item));
             quick.setEnabled(!saving);
-            quick.setOnClickListener(v -> { if (REVIEW.equals(item.status)) { openEditor(item); showClaims(); } else confirmQuickReturn(item); });
+            quick.setOnClickListener(v -> { if (Status.REVIEW.equals(item.status)) { openEditor(item); showClaims(); } else confirmQuickReturn(item); });
             loadPhoto(item.photoPath, photo, noPhoto, 160);
             return row;
         }

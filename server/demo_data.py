@@ -1,7 +1,8 @@
 """建立展示用資料庫 server/demo.db（虛構資料，不影響 campus.db）。"""
 import getpass, secrets
 from pathlib import Path
-import server
+import database, rules, server
+from shared import READY, WAIT, now
 
 HOUR = 3_600_000
 CONTACT = "demo@example.test"
@@ -11,19 +12,19 @@ def seed(path, password):
     path = Path(path)
     if path.exists():
         raise SystemExit(f"{path} 已存在；如要重建，請先自行刪除")
-    server.DB = path
-    server.init()
-    with server.connect() as c:
-        server.add_user(c, "admin", password, "admin")
-        manager = c.execute("SELECT * FROM users WHERE username='admin'").fetchone()
-        finder, owner, other = (server.guest(c, secrets.token_urlsafe(32)) for _ in range(3))
+    database.DB = path
+    database.init()
+    with database.connect() as c:
+        rules.add_user(c, "admin", password, "admin")
+        manager = rules.login(c, {"username": "admin", "password": password}, "")["token"]
+        finder, owner, other = (secrets.token_urlsafe(32) for _ in range(3))
 
         def post(user, url, **body):
-            return server.Handler.route(None, c, user, body, url, "POST", "")
+            return server.route(c, "POST", url, body, token=user if user == manager else "", device=user)
         def item(user, kind, name, category, place, hours):
             custody = "已交至招領處 · 系辦公室" if kind == "拾獲" else ""
             return post(user, "/items", type=kind, name=name, category=category, place=place,
-                        timeMillis=server.now() - hours * HOUR, custody=custody, contact=CONTACT)["id"]
+                        timeMillis=now() - hours * HOUR, custody=custody, contact=CONTACT)["id"]
         def claim(user, item_id, reason, lost_id=0):
             return post(user, "/claims", itemId=item_id, lostItemId=lost_id, contact=CONTACT, reason=reason)["id"]
         def approve(claim_id):
@@ -45,12 +46,13 @@ def seed(path, password):
         # 已領回／已找回
         coat = item(finder, "拾獲", "灰色外套", "衣物", "學生活動中心", 96)
         approve(claim(other, coat, "左邊口袋有面紙"))
-        post(manager, f"/admin/items/{coat}/return", expected=server.READY, reason="已核對並當面交還")
+        post(manager, f"/admin/items/{coat}/return", expected=READY, reason="已核對並當面交還")
         calculator = item(owner, "遺失", "工程計算機", "電子產品", "教穡大樓", 72)
         post(owner, f"/my/items/{calculator}/close")
         # 已下架
         bad = item(other, "拾獲", "測試公告", "其他", "其他", 120)
-        post(manager, f"/admin/items/{bad}/withdraw", expected=server.WAIT, reason="非失物招領內容")
+        post(manager, f"/admin/items/{bad}/withdraw", expected=WAIT, reason="非失物招領內容")
+        rules.logout(c, manager)
 
 if __name__ == "__main__":
     target = Path(__file__).parent / "demo.db"
