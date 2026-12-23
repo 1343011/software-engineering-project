@@ -37,6 +37,7 @@ def init():
         CREATE TABLE IF NOT EXISTS claims(id INTEGER PRIMARY KEY, itemId INTEGER NOT NULL REFERENCES items(id), ownerId INTEGER NOT NULL REFERENCES users(id), contact TEXT NOT NULL, reason TEXT NOT NULL, appearance TEXT, color TEXT, brand TEXT,specialMark TEXT,lostTime TEXT,lostPlace TEXT,createdAt INTEGER NOT NULL,reviewState TEXT NOT NULL,decisionReason TEXT);
         CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY, itemId INTEGER NOT NULL REFERENCES items(id), actorId INTEGER NOT NULL REFERENCES users(id), changedAt INTEGER NOT NULL, action TEXT NOT NULL, reason TEXT, oldName TEXT,newName TEXT,oldPlace TEXT,newPlace TEXT,oldStatus TEXT,newStatus TEXT);
         CREATE TABLE IF NOT EXISTS login_attempts(username TEXT PRIMARY KEY, failures INTEGER NOT NULL, until INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS admin_devices(username TEXT NOT NULL, keyHash TEXT NOT NULL, PRIMARY KEY(username,keyHash));
         CREATE TABLE IF NOT EXISTS guest_keys(keyHash TEXT PRIMARY KEY, userId INTEGER UNIQUE NOT NULL REFERENCES users(id));
         CREATE INDEX IF NOT EXISTS items_owner ON items(ownerId);
         CREATE INDEX IF NOT EXISTS claims_item ON claims(itemId);
@@ -73,14 +74,18 @@ def get_item(c,i):
     return x
 def can_claim(i): return i["type"]=="拾獲" and i["status"] in (WAIT,REVIEW)
 def admin(u):
-    if not u or u["role"]!="admin": fail("須由管理者執行",403)
+    # 401：未登入或登入失效，App 會要求重新登入；403：已登入但不允許，保留登入。
+    if not u: fail("管理者登入已失效，請重新登入",401)
+    if u["role"]!="admin": fail("須由管理者執行",403)
 def logged(u):
     if not u: fail("無法確認本機紀錄識別資料，請重新開啟 App",401)
-def guest(c,key):
-    if not re.fullmatch(r"[A-Za-z0-9_-]{43}",key): return None
-    hashed=hashlib.sha256(key.encode()).hexdigest()
+def device_hash(key): return hashlib.sha256(key.encode()).hexdigest() if re.fullmatch(r"[A-Za-z0-9_-]{43}",key) else None
+def guest(c,key,create=True):
+    hashed=device_hash(key)
+    if not hashed: return None
     row=c.execute("SELECT users.* FROM users JOIN guest_keys ON users.id=guest_keys.userId WHERE keyHash=?",(hashed,)).fetchone()
     if row: return row
+    if not create: return {"id":0,"role":"student"} # 尚無紀錄的裝置：查詢結果為空，不建立身分。
     if not c.in_transaction: c.execute("BEGIN IMMEDIATE")
     row=c.execute("SELECT users.* FROM users JOIN guest_keys ON users.id=guest_keys.userId WHERE keyHash=?",(hashed,)).fetchone()
     if row: return row
@@ -139,8 +144,9 @@ class Handler(BaseHTTPRequestHandler):
                 if data is None or (public_photo and i["status"]==WITHDRAWN): fail("照片不存在",404)
                 self.send_response(200);self.send_header("Content-Type","image/jpeg");self.send_header("Content-Length",str(len(data)));self.send_header("Cache-Control","no-store");self.send_header("X-Content-Type-Options","nosniff");self.end_headers();self.wfile.write(data);return
             if not p.startswith("/admin/") and p not in ("/login","/logout"):
-                if (p.startswith("/my/") or (method=="POST" and p in ("/items","/claims"))):
-                    u=guest(c,self.headers.get("X-Guest-Key",""))
+                create=method=="POST" and p in ("/items","/claims")
+                if create or p.startswith("/my/"):
+                    u=guest(c,self.headers.get("X-Guest-Key",""),create)
                 else: u=None
             result=self.route(c,u,b,p,method,hashed);c.commit();self.send_json(200,result)
         except ApiError as e:
@@ -155,13 +161,18 @@ class Handler(BaseHTTPRequestHandler):
         if p=="/login" and m=="POST":
             name=username(val(b,"username",True,80)); pw=val(b,"password",True,128)
             row=c.execute("SELECT * FROM users WHERE username=?",(name,)).fetchone()
-            attempts=c.execute("SELECT * FROM login_attempts WHERE username=?",(name,)).fetchone()
+            # 曾成功登入的裝置個別計次，他人輸錯密碼不會鎖住管理者原本的裝置；其餘裝置共用該帳號的次數。
+            device=device_hash(self.headers.get("X-Guest-Key",""))
+            known=device and c.execute("SELECT 1 FROM admin_devices WHERE username=? AND keyHash=?",(name,device)).fetchone()
+            counter=name+"|"+device if known else name
+            attempts=c.execute("SELECT * FROM login_attempts WHERE username=?",(counter,)).fetchone()
             if attempts and attempts["until"]>now(): fail("登入次數過多，請稍後重試",429)
             if not row or row["role"]!="admin" or not hmac.compare_digest(row["digest"],derive(pw,row["salt"])):
                 fails=(attempts["failures"] if attempts else 0)+1
-                c.execute("INSERT OR REPLACE INTO login_attempts VALUES(?,?,?)",(name,0 if fails>=5 else fails,now()+30000 if fails>=5 else 0));c.commit()
+                c.execute("INSERT OR REPLACE INTO login_attempts VALUES(?,?,?)",(counter,0 if fails>=5 else fails,now()+30000 if fails>=5 else 0));c.commit()
                 fail("帳號或密碼錯誤",401)
-            c.execute("DELETE FROM login_attempts WHERE username=?",(name,))
+            c.execute("DELETE FROM login_attempts WHERE username=?",(counter,))
+            if device: c.execute("INSERT OR IGNORE INTO admin_devices VALUES(?,?)",(name,device))
             c.execute("DELETE FROM sessions WHERE expires<=?",(now(),))
             t=secrets.token_urlsafe(32)
             c.execute("INSERT INTO sessions VALUES(?,?,?)",(hashlib.sha256(t.encode()).hexdigest(),row["id"],now()+7*86400000))

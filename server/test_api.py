@@ -33,12 +33,12 @@ class Integration(unittest.TestCase):
         self.assertEqual(self.call("/my/items",token=a)[0]["id"],iid)
         self.assertEqual(self.call("/my/items",token=b),[])
         self.call(f"/my/items/{iid}/withdraw",{},b,403)
-        self.call("/admin/items",token=a,expect=403)
+        self.call("/admin/items",token=a,expect=401)
         admin=self.call("/login",{"username":"admin","password":"test-pass-123"})["token"]
         self.call("/my/items",token=admin,expect=401)
         self.assertTrue(any(x["id"]==iid for x in self.call("/admin/items",token=admin)))
         self.call("/logout",{},admin)
-        self.call("/admin/items",token=admin,expect=403)
+        self.call("/admin/items",token=admin,expect=401)
         # Device secret remains valid after app restart; server stores only its hash.
         self.assertEqual(self.call("/my/items",token=a)[0]["id"],iid)
         with server.connect() as c:
@@ -75,9 +75,9 @@ class Integration(unittest.TestCase):
                     self.assertEqual(res.status,expect);self.assertEqual(res.read(),buf.getvalue())
             except urllib.error.HTTPError as e:self.assertEqual(e.code,expect)
         photo(f"/photo/{iid}")
-        photo(f"/admin/items/{iid}/photo",expect=403)
+        photo(f"/admin/items/{iid}/photo",expect=401)
         cid=self.call("/claims",{"itemId":iid,"contact":"owner@example.test","reason":"有標記"},owner)["id"]
-        self.call(f"/admin/items/{iid}/withdraw",{"expected":server.REVIEW,"reason":"含個資"},finder,403)
+        self.call(f"/admin/items/{iid}/withdraw",{"expected":server.REVIEW,"reason":"含個資"},finder,401)
         self.call(f"/admin/items/{iid}/withdraw",{"expected":server.WAIT,"reason":"含個資"},admin,409)
         self.call(f"/admin/items/{iid}/withdraw",{"expected":server.REVIEW,"reason":""},admin,400)
         self.call(f"/admin/items/{iid}/withdraw",{"expected":server.REVIEW,"reason":"含個資"},admin)
@@ -117,7 +117,7 @@ class Integration(unittest.TestCase):
         public=next(x for x in self.call("/items",token=owner1) if x["id"]==i);self.assertEqual(public["id"],i);self.assertIsNone(public["contact"]);self.assertIsNone(public["custody"])
         self.assertEqual(self.call("/my/items",token=owner1),[])
         self.assertEqual(self.call("/my/items",token=finder)[0]["id"],i)
-        self.call("/admin/items",token=owner1,expect=403)
+        self.call("/admin/items",token=owner1,expect=401)
         self.call("/claims",{"itemId":i,"contact":"finder@example.test","reason":"誤操作"},finder,expect=409)
         c1=self.call("/claims",{"itemId":i,"contact":"one@example.test","reason":"有標記"},owner1)["id"]
         self.call("/claims",{"itemId":i,"contact":"one@example.test","reason":"重複"},owner1,expect=409)
@@ -244,6 +244,42 @@ class Integration(unittest.TestCase):
         h=self.call(f"/admin/items/{iid}/history",token=admin)[0]
         self.assertEqual((h["newStatus"],h["reason"]),(server.DONE,"領取人：王同學；核對說明：出示學生證並說出特徵"))
         self.assertNotIn("王同學",json.dumps([self.call("/items"),self.call("/my/items",token=finder)],ensure_ascii=False))
+    def login(self,password,device=None,expect=200):
+        req=urllib.request.Request(self.base+"/login",data=json.dumps({"username":"admin","password":password}).encode(),headers={"X-Guest-Key":device} if device else {})
+        try:
+            with urllib.request.urlopen(req) as r:status=r.status;data=json.load(r)
+        except urllib.error.HTTPError as e:status=e.code;data=json.load(e)
+        self.assertEqual(status,expect,data);return data.get("token")
+    def test_admin_denied_keeps_session(self):
+        iid=self.call("/items",{"type":"遺失","name":"外套","place":"圖書館","category":"衣物","timeMillis":server.now(),"contact":"qa@example.test"},self.device())["id"]
+        admin=self.login("test-pass-123")
+        self.call(f"/admin/items/{iid}/edit",{},admin,403)
+        self.call("/admin/items",token=admin) # 被拒後登入仍有效
+        with server.connect() as c:c.execute("UPDATE sessions SET expires=0 WHERE token=?",(server.hashlib.sha256(admin.encode()).hexdigest(),))
+        self.call("/admin/items",token=admin,expect=401)
+    def test_query_does_not_create_guest(self):
+        def users():
+            with server.connect() as c:return c.execute("SELECT count(*) FROM users").fetchone()[0]
+        d=self.device();n=users()
+        self.assertEqual((self.call("/my/items",token=d),self.call("/my/claims",token=d)),([],[]))
+        self.assertEqual(users(),n)
+        iid=self.call("/items",{"type":"遺失","name":"帽子","place":"圖書館","category":"衣物","timeMillis":server.now(),"contact":"qa@example.test"},d)["id"]
+        self.assertEqual(users(),n+1)
+        self.assertEqual([x["id"] for x in self.call("/my/items",token=d)],[iid])
+        other=self.device();self.call(f"/my/items/{iid}/withdraw",{},other,403);self.assertEqual(users(),n+1)
+    def test_login_limit_does_not_lock_known_device(self):
+        mine,stranger=secrets.token_urlsafe(32),secrets.token_urlsafe(32)
+        self.login("test-pass-123",mine)
+        try:
+            for _ in range(5):self.login("wrong-pass",stranger,401)
+            self.login("test-pass-123",stranger,429)
+            self.login("test-pass-123",secrets.token_urlsafe(32),429) # 更換識別碼無法規避限制
+            self.login("test-pass-123",None,429)
+            self.login("test-pass-123",mine)                          # 管理者原裝置不受影響
+            for _ in range(5):self.login("wrong-pass",mine,401)
+            self.login("test-pass-123",mine,429)                      # 原裝置連續輸錯同樣受限
+        finally:
+            with server.connect() as c:c.execute("DELETE FROM login_attempts")
     def test_contact_rule(self):
         # 案例須與 App 的 ContactRuleTest 相同。
         for ok in ("a@b.tw","1234567","03-9357400","(03) 935-7400","+886 912 345 678"):
