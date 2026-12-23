@@ -21,6 +21,8 @@ import java.util.Locale;
 
 public class ClaimActivity extends KeyboardActivity {
     private int relatedLostId;
+    private String relatedLostLabel="";
+    private SubmitState submit;
 
     private TextView tvItemId, tvItemName;
 
@@ -74,8 +76,10 @@ public class ClaimActivity extends KeyboardActivity {
         editContact = findViewById(R.id.editContact);
         if(savedInstanceState==null)editContact.setText(new RemoteRepository(this).lastContact());
         Button link=new com.google.android.material.button.MaterialButton(this,null,com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        link.setText("選擇我曾發布的遺失公告（選填）");
-        link.setTextColor(androidx.core.content.ContextCompat.getColor(this,R.color.home_green));
+        relatedLostId=savedInstanceState==null?getIntent().getIntExtra("related_lost_id",0):savedInstanceState.getInt("related_lost_id",0);
+        relatedLostLabel=savedInstanceState==null?(relatedLostId>0?getIntent().getStringExtra("related_lost_label"):""):savedInstanceState.getString("related_lost_label","");
+        link.setText(relatedLostId==0?"選擇我曾發布的遺失公告（選填）":"已選擇："+relatedLostLabel);
+        link.setTextColor(androidx.core.content.ContextCompat.getColor(this,R.color.home_icon));
         android.view.ViewGroup container=(android.view.ViewGroup)tvItemName.getParent();
         container.addView(link,container.indexOfChild(tvItemName)+1);
         TextView linkHelp=new TextView(this);linkHelp.setText("若之前有發布遺失公告，可連結該公告，交還時一併結案。沒有公告可直接申請。");
@@ -85,10 +89,11 @@ public class ClaimActivity extends KeyboardActivity {
             try{java.util.List<Item> list=new java.util.ArrayList<>();for(Item x:new RemoteRepository(this).items("/my/items"))if("遺失".equals(x.type)&&Workflow.WAIT.equals(x.status))list.add(x);
                 runOnUiThread(()->{if(isFinishing()||isDestroyed())return;link.setEnabled(true);
                     String[] rows=new String[list.size()+1];rows[0]="沒有／不連結遺失公告";int selected=0;
-                    for(int k=0;k<list.size();k++){Item x=list.get(k);rows[k+1]="#"+x.id+" "+x.name+" · "+x.place;if(x.id==relatedLostId||relatedLostId==0&&x.id==getIntent().getIntExtra("related_lost_id",0))selected=k+1;}
+                    for(int k=0;k<list.size();k++){Item x=list.get(k);rows[k+1]=x.name+" · "+x.place+" · "+new SimpleDateFormat("MM/dd HH:mm",Locale.TAIWAN).format(new java.util.Date(x.timeMillis)); // 日期用來區分同名公告
+                       if(x.id==relatedLostId)selected=k+1;}
                     final int[] choice={selected};
                     new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("選擇自己的遺失公告").setSingleChoiceItems(rows,selected,(d,w)->choice[0]=w)
-                       .setPositiveButton("確認",(d,w)->{relatedLostId=choice[0]==0?0:list.get(choice[0]-1).id;link.setText(relatedLostId==0?"選擇我曾發布的遺失公告（選填）":"已選擇："+rows[choice[0]]);}).setNegativeButton("取消",null).show();
+                       .setPositiveButton("確認",(d,w)->{relatedLostId=choice[0]==0?0:list.get(choice[0]-1).id;relatedLostLabel=relatedLostId==0?"":rows[choice[0]];link.setText(relatedLostId==0?"選擇我曾發布的遺失公告（選填）":"已選擇："+relatedLostLabel);}).setNegativeButton("取消",null).show();
                 });
             }catch(Exception e){runOnUiThread(()->{link.setEnabled(true);Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();});}
         }).start();});
@@ -108,7 +113,7 @@ public class ClaimActivity extends KeyboardActivity {
         itemName = getIntent().getStringExtra("itemName");
 
         if (itemId > 0) {
-            tvItemId.setText("物品編號：" + itemId);
+            tvItemId.setVisibility(android.view.View.GONE); // 編號僅供系統內部使用
         } else {
             tvItemId.setText("物品編號：尚未選擇");
         }
@@ -135,6 +140,16 @@ public class ClaimActivity extends KeyboardActivity {
         // 點擊送出按鈕
         btnSubmitClaim.setOnClickListener(
                 v -> submitClaim());
+        if (savedInstanceState != null && savedInstanceState.getBoolean("optional_open")) findViewById(R.id.claimMore).performClick();
+        submit = new androidx.lifecycle.ViewModelProvider(this).get(SubmitState.class);
+        submit.status().observe(this, this::showSubmitState);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("related_lost_id",relatedLostId);
+        out.putString("related_lost_label",relatedLostLabel);
+        out.putBoolean("optional_open",findViewById(R.id.claimOptional).getVisibility()==android.view.View.VISIBLE);
     }
 
     // 選擇遺失日期與時間
@@ -267,51 +282,24 @@ public class ClaimActivity extends KeyboardActivity {
         claim.lostPlace = lostPlace;
         claim.createdAt = System.currentTimeMillis();
 
-// 避免重複點擊送出
-        Button btnSubmitClaim =
-                findViewById(R.id.btnSubmitClaim);
+// 在背景送出；狀態由 SubmitState 保存，旋轉後不會重複送出
+        submit.run(() -> { new RemoteRepository(this).submit(claim); return 0L; });
+    }
 
-        btnSubmitClaim.setEnabled(false);
-        btnSubmitClaim.setText("處理中...");
-
-// 在背景執行資料庫儲存
-        new Thread(() -> {
-            try {
-
-                new RemoteRepository(this).submit(claim);
-
-                runOnUiThread(() -> {
-
-                    if (isFinishing() || isDestroyed()) return;
-
-                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("認領申請已送出")
-                        .setMessage("請從首頁的我的認領紀錄查看進度。核對通過後才可安排領取。")
-                        .setCancelable(false).setNegativeButton("完成",(d,w)->finish()).setPositiveButton("查看認領進度",(d,w)->{startActivity(new android.content.Intent(this,RecordsActivity.class).putExtra("claims",true));finish();}).show();
-                });
-
-            } catch (Exception e) {
-
-                android.util.Log.e(
-                        "ClaimActivity",
-                        "認領申請儲存失敗",
-                        e
-                );
-
-                runOnUiThread(() -> {
-
-                    if (isFinishing() || isDestroyed()) return;
-
-                    btnSubmitClaim.setEnabled(true);
-                    btnSubmitClaim.setText("送出認領申請");
-
-                    Toast.makeText(
-                            ClaimActivity.this,
-                            e instanceof IllegalStateException ? e.getMessage() : "申請儲存失敗，請再試一次",
-                            Toast.LENGTH_LONG
-                    ).show();
-                });
-            }
-        }).start();
-
+    private void showSubmitState(SubmitState.Status s) {
+        Button button = findViewById(R.id.btnSubmitClaim);
+        button.setEnabled(!submit.locked());
+        button.setText(s.busy ? "處理中..." : "送出認領申請");
+        if (s.error != null) {
+            submit.clearError();
+            android.util.Log.e("ClaimActivity", "認領申請儲存失敗", s.error);
+            Toast.makeText(this, s.error instanceof IllegalStateException
+                    ? s.error.getMessage() : "申請儲存失敗，請再試一次", Toast.LENGTH_LONG).show();
+        } else if (s.id != null) {
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("認領申請已送出")
+                .setMessage("請從首頁的我的認領紀錄查看進度。核對通過後才可安排領取。")
+                .setCancelable(false).setNegativeButton("完成",(d,w)->finish())
+                .setPositiveButton("查看認領進度",(d,w)->{startActivity(new android.content.Intent(this,RecordsActivity.class).putExtra("claims",true));finish();}).show();
+        }
     }
 }

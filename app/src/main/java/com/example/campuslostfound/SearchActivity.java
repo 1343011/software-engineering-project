@@ -305,13 +305,17 @@ public class SearchActivity extends KeyboardActivity {
         executor.execute(() -> {
             try {
 
+                // 兩個請求同時送出，減少等待時間。
+                java.util.concurrent.FutureTask<List<Item>> ownItems =
+                        new java.util.concurrent.FutureTask<>(() -> new RemoteRepository(this).items("/my/items"));
+                new Thread(ownItems).start();
                 List<Item> items = new RemoteRepository(this).items("/items");
 
                 ArrayList<Item> results = new ArrayList<>();
 
                 // 記下自己發布的物品，詳情頁不提供認領。讀取失敗時仍由伺服器擋下。
                 java.util.Set<Integer> mine = new java.util.HashSet<>();
-                try { for (Item own : new RemoteRepository(this).items("/my/items")) mine.add(own.id); }
+                try { for (Item own : ownItems.get()) mine.add(own.id); }
                 catch (Exception ignored) { }
 
 
@@ -436,7 +440,7 @@ public class SearchActivity extends KeyboardActivity {
         boolean own=myItemIds.contains(i.id);
         if(!own&&Workflow.accepting(i))dialog.setPositiveButton("申請認領",(d,w)->{
             android.content.Intent intent=new android.content.Intent(this,ClaimActivity.class);
-            intent.putExtra("itemId",i.id);intent.putExtra("itemName",i.name);intent.putExtra("related_lost_id",getIntent().getIntExtra("related_lost_id",i.sourceLostId));startActivity(intent);
+            intent.putExtra("itemId",i.id);intent.putExtra("itemName",i.name);intent.putExtra("related_lost_id",getIntent().getIntExtra("related_lost_id",0));intent.putExtra("related_lost_label",getIntent().getStringExtra("match_name")+" · "+getIntent().getStringExtra("match_place"));startActivity(intent);
         });
         else if(!own&&"遺失".equals(i.type)&&!Workflow.DONE.equals(i.status))dialog.setPositiveButton("我可能撿到了這件物品",(d,w)->{android.content.Intent intent=new android.content.Intent(this,PublishActivity.class);intent.putExtra("home_publish_type","拾獲");intent.putExtra("suggested_name",i.name);intent.putExtra("suggested_category",i.category);intent.putExtra("source_lost_id",i.id);startActivity(intent);});
         dialog.show();

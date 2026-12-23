@@ -27,7 +27,7 @@ public class RecordsActivity extends KeyboardActivity {
     }
     private MaterialButton secondary(LinearLayout parent,String text,Runnable action,boolean compact){
         MaterialButton b=new MaterialButton(this,null,com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        b.setText(text);b.setTextColor(color(R.color.home_green));b.setMinHeight(dp(48));b.setOnClickListener(v->action.run());
+        b.setText(text);b.setTextColor(color(R.color.home_icon));b.setMinHeight(dp(48));b.setOnClickListener(v->action.run());
         parent.addView(b,new LinearLayout.LayoutParams(compact?-2:-1,-2));return b;
     }
     @Override protected void onCreate(Bundle b){
@@ -66,10 +66,10 @@ public class RecordsActivity extends KeyboardActivity {
         LinearLayout inner=new LinearLayout(this);inner.setOrientation(LinearLayout.VERTICAL);inner.setPadding(dp(16),dp(12),dp(16),dp(12));c.addView(inner);return inner;
     }
     private void itemCard(Item i){
-        LinearLayout c=card();label(c,i.name,20,true);label(c,i.type+" · "+Workflow.displayStatus(i)+"  #"+i.id,15,true);
+        LinearLayout c=card();label(c,i.name,20,true);label(c,i.type+" · "+Workflow.displayStatus(i),15,true);
         label(c,i.place+" · "+new SimpleDateFormat("yyyy/MM/dd HH:mm",Locale.TAIWAN).format(new Date(i.timeMillis)),14,false);
-        if(i.closedByFoundId>0)label(c,"已透過拾獲公告 #"+i.closedByFoundId+" 完成交還",14,false);
-        if(i.sourceLostId>0)label(c,"可能關聯遺失公告 #"+i.sourceLostId,14,false);
+        if(i.closedByFoundId>0)label(c,"已透過關聯的拾獲公告完成交還",14,false);
+        if(i.sourceLostId>0)label(c,"可能與他人的遺失公告相符",14,false);
         if(Workflow.WAIT.equals(i.status)){
             if("遺失".equals(i.type)){
                 button(c,"查看可能相符物品",()->startActivity(new Intent(this,SearchActivity.class).putExtra("related_lost_id",i.id).putExtra("match_name",i.name).putExtra("match_place",i.place).putExtra("match_category",i.category).putExtra("match_time",i.timeMillis)));
@@ -80,9 +80,9 @@ public class RecordsActivity extends KeyboardActivity {
         else if(Workflow.READY.equals(i.status))label(c,"已安排領取，等待管理者確認交還。",14,false);
     }
     private void claimCard(Claim c){
-        LinearLayout p=card();label(p,c.itemName==null?"物品 #"+c.itemId:c.itemName,20,true);
-        String state=Workflow.claimState(c);label(p,"申請 #"+c.id+" · "+(c.waitingOther?"已有其他申請者待領取":state),15,true);
-        if(c.lostItemId>0)label(p,"關聯公告："+c.lostItemName+" #"+c.lostItemId,14,false);
+        LinearLayout p=card();label(p,c.itemName==null?"物品":c.itemName,20,true);
+        String state=Workflow.claimState(c);label(p,c.waitingOther?"已有其他申請者待領取":state,15,true);
+        if(c.lostItemId>0)label(p,"關聯公告："+c.lostItemName+" · "+c.lostItemPlace,14,false);
         if(Workflow.APPROVED.equals(state))label(p,"請依照下列方式完成領取：\n"+c.pickup+"\n聯絡："+c.pickupContact,16,false);
         else if(Workflow.REQUEST.equals(state)){label(p,c.waitingOther?"若其他申請未完成交還，管理者可重新開放。":"等待管理者核對，請稍後重新整理。",14,false);button(p,"撤回申請",()->confirm("確定撤回這筆申請？",()->repo.cancelClaim(c.id)));}
         else if(c.decisionReason!=null)label(p,"處理說明："+c.decisionReason,14,false);

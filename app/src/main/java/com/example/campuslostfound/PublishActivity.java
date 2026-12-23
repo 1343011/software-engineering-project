@@ -22,7 +22,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.util.concurrent.Executors;
 import android.content.Intent;
 
 public class PublishActivity extends KeyboardActivity {
@@ -36,8 +35,7 @@ public class PublishActivity extends KeyboardActivity {
     private com.google.android.material.chip.ChipGroup categories,custody;
     private EditText custodyDetail;
     private Uri mCameraUri;       // 相機要寫入的檔案
-    private boolean submitting;
-    private final java.util.concurrent.ExecutorService executor=Executors.newSingleThreadExecutor();
+    private SubmitState submit;
     private Calendar mCalendar;   // 選到的時間，還沒選就是 null
     private Uri mPhotoUri;        // 選到的照片，還沒選就是 null
     private ActivityResultLauncher<String> mPhotoLauncher;
@@ -87,11 +85,7 @@ public class PublishActivity extends KeyboardActivity {
         mPhotoLauncher = registerForActivityResult(
                 new ActivityResultContracts.GetContent(), uri -> {
                     if (uri != null) {
-                        findViewById(R.id.publishRemovePhoto).setVisibility(View.VISIBLE);
-                        mPhotoUri = uri;
-                        imageView.setImageURI(uri);
-                        imageView.setVisibility(View.VISIBLE);
-                        ((android.widget.Button) findViewById(R.id.publishPhotoButton)).setText("更換照片");
+                        showPhoto(uri);
                     }
                 });
         categories=findViewById(R.id.publishCategories);
@@ -117,20 +111,49 @@ public class PublishActivity extends KeyboardActivity {
             CategoryOptions.choose(categories,savedInstanceState.getString("category"));
             CategoryOptions.choose(custody,savedInstanceState.getString("custody"));
             String savedPhoto=savedInstanceState.getString("photo_uri");
-            if(savedPhoto!=null){mPhotoUri=Uri.parse(savedPhoto);imageView.setImageURI(mPhotoUri);imageView.setVisibility(View.VISIBLE);findViewById(R.id.publishRemovePhoto).setVisibility(View.VISIBLE);}
+            if(savedPhoto!=null)showPhoto(Uri.parse(savedPhoto));
         }
         refreshTime();
         // 相機把原尺寸照片寫進檔案，之後和相簿照片走同一套處理流程。
         if(savedInstanceState!=null&&savedInstanceState.getString("camera_uri")!=null)mCameraUri=Uri.parse(savedInstanceState.getString("camera_uri"));
         ActivityResultLauncher<Uri> camera=registerForActivityResult(new ActivityResultContracts.TakePicture(),saved->{
-            if(saved&&mCameraUri!=null){mPhotoUri=mCameraUri;imageView.setImageURI(mPhotoUri);imageView.setVisibility(View.VISIBLE);findViewById(R.id.publishRemovePhoto).setVisibility(View.VISIBLE);((android.widget.Button)findViewById(R.id.publishPhotoButton)).setText("更換照片");}
+            if(saved&&mCameraUri!=null)showPhoto(mCameraUri);
         });
         findViewById(R.id.publishCamera).setOnClickListener(v->{try{
             File dir=new File(getCacheDir(),"camera");dir.mkdirs();
             mCameraUri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".fileprovider",new File(dir,System.nanoTime()+".jpg"));
             camera.launch(mCameraUri);
         }catch(Exception e){Toast.makeText(this,"此裝置無法開啟相機，請選擇相簿",Toast.LENGTH_LONG).show();}});
-        findViewById(R.id.publishRemovePhoto).setOnClickListener(v->{mPhotoUri=null;imageView.setImageDrawable(null);imageView.setVisibility(View.GONE);v.setVisibility(View.GONE);});
+        findViewById(R.id.publishRemovePhoto).setOnClickListener(v->removePhoto());
+        submit=new androidx.lifecycle.ViewModelProvider(this).get(SubmitState.class);
+        submit.status().observe(this,this::showSubmitState);
+    }
+
+    // 在背景縮圖後預覽；直接載入高畫素原圖會超過系統繪圖上限而閃退。
+    private void showPhoto(Uri uri){
+        mPhotoUri=uri;
+        imageView.setImageDrawable(null);
+        imageView.setVisibility(View.VISIBLE);
+        findViewById(R.id.publishRemovePhoto).setVisibility(View.VISIBLE);
+        ((android.widget.Button)findViewById(R.id.publishPhotoButton)).setText("更換照片");
+        new Thread(()->{
+            android.graphics.Bitmap image=null;String error=null;
+            try{image=decodePhoto(uri);}catch(IOException e){error=e.getMessage();}
+            android.graphics.Bitmap preview=image;String message=error;
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed()||!uri.equals(mPhotoUri))return;
+                if(preview!=null)imageView.setImageBitmap(preview);
+                else{removePhoto();Toast.makeText(this,message,Toast.LENGTH_LONG).show();}
+            });
+        }).start();
+    }
+
+    private void removePhoto(){
+        mPhotoUri=null;
+        imageView.setImageDrawable(null);
+        imageView.setVisibility(View.GONE);
+        findViewById(R.id.publishRemovePhoto).setVisibility(View.GONE);
+        ((android.widget.Button)findViewById(R.id.publishPhotoButton)).setText("選擇照片");
     }
 
     private void updateType(){
@@ -149,8 +172,6 @@ public class PublishActivity extends KeyboardActivity {
         if(mPhotoUri!=null)out.putString("photo_uri",mPhotoUri.toString());
         if(mCameraUri!=null)out.putString("camera_uri",mCameraUri.toString());
     }
-
-    @Override protected void onDestroy(){executor.shutdown();super.onDestroy();}
 
 
     // 選擇照片
@@ -177,7 +198,7 @@ public class PublishActivity extends KeyboardActivity {
 
     // 送出
     public void submit(View v) {
-        if(submitting)return;
+        if(submit.locked())return;
         EditText contactField=findViewById(R.id.publishContact);
         String contact=contactField.getText().toString().trim();
         if(!(android.util.Patterns.EMAIL_ADDRESS.matcher(contact).matches()||contact.matches("\\+?[0-9 ()-]{7,24}"))){contactField.setError("請輸入有效電話或電子郵件");return;}
@@ -216,35 +237,47 @@ public class PublishActivity extends KeyboardActivity {
         item.name=name;item.timeMillis=mCalendar.getTimeInMillis();item.place=place;
         item.sourceLostId=found?getIntent().getIntExtra("source_lost_id",0):0;item.category=category;item.custody=found?method+" · "+detail:null;
         Uri photo=mPhotoUri;
-        submitting=true;
-        View button=findViewById(R.id.publishSubmit);button.setEnabled(false);
-        executor.execute(() -> {
-            try {
+        submit.run(()->{
+            try{
                 if(photo!=null)item.photoPath=copyPhoto(photo);
-                long id=new RemoteRepository(this).publish(item,contact);
-                if(item.photoPath!=null)new File(item.photoPath).delete();
-                runOnUiThread(()->{
-                    if(isFinishing()||isDestroyed())return;
-                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("發布成功")
-                        .setMessage("物品 #"+id+" 已發布至共用平台。"+(found?"請妥善保管物品，定期查看我的發布紀錄；實際交還由管理者確認。":"可從首頁查看我的發布紀錄，並尋找可能相符的拾獲物品。"))
-                        .setCancelable(false).setNegativeButton("查看發布紀錄",(d,w)->{Intent i=new Intent(this,MainActivity.class);i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);i.putExtra("show_records",true);startActivity(i);finish();})
-                        .setPositiveButton("返回首頁",(d,w)->{Intent i=new Intent(this,MainActivity.class);i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);startActivity(i);finish();}).show();
-                });
-            }catch(Exception e){
-                if(item.photoPath!=null)new File(item.photoPath).delete();
-                runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()){submitting=false;button.setEnabled(true);Toast.makeText(this,e.getMessage()==null?"發布失敗，請重試":e.getMessage(),Toast.LENGTH_LONG).show();}});
-            }
+                return new RemoteRepository(this).publish(item,contact);
+            }finally{if(item.photoPath!=null)new File(item.photoPath).delete();}
         });
     }
+    private void showSubmitState(SubmitState.Status s){
+        findViewById(R.id.publishSubmit).setEnabled(!submit.locked());
+        if(s.error!=null){
+            submit.clearError();
+            Toast.makeText(this,s.error.getMessage()==null?"發布失敗，請重試":s.error.getMessage(),Toast.LENGTH_LONG).show();
+        }else if(s.id!=null){
+            boolean found=radioGroup.getCheckedRadioButtonId()==R.id.radioFound;
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("發布成功")
+                .setMessage("物品 #"+s.id+" 已發布至共用平台。"+(found?"請妥善保管物品，定期查看我的發布紀錄；實際交還由管理者確認。":"可從首頁查看我的發布紀錄，並尋找可能相符的拾獲物品。"))
+                .setCancelable(false).setNegativeButton("查看發布紀錄",(d,w)->goHome(true)).setPositiveButton("返回首頁",(d,w)->goHome(false)).show();
+        }
+    }
+    private void goHome(boolean records){
+        Intent i=new Intent(this,MainActivity.class);i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if(records)i.putExtra("show_records",true);
+        startActivity(i);finish();
+    }
     private void leave(){
-        if(submitting)return;
+        if(submit.locked())return;
         if(mEditTextName.length()==0&&mEditTextPlace.length()==0&&((EditText)findViewById(R.id.publishContact)).length()==0&&mPhotoUri==null){finish();return;}
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("放棄未發布的資料？").setNegativeButton("繼續填寫",null).setPositiveButton("放棄",(d,w)->finish()).show();
     }
     private String copyPhoto(Uri uri) throws IOException {
         File file=new File(getCacheDir(),"photo_"+System.nanoTime()+".jpg");
-        try {
-            // Validate input size, decode only real images, and re-encode to JPEG.
+        try{
+            android.graphics.Bitmap image=decodePhoto(uri);
+            try(OutputStream out=new FileOutputStream(file)){if(!image.compress(android.graphics.Bitmap.CompressFormat.JPEG,85,out))throw new IOException("照片轉換失敗");}finally{image.recycle();}
+            if(file.length()>5*1024*1024)throw new IOException("照片大小不可超過 5 MB");
+            return file.getAbsolutePath();
+        }catch(Exception e){file.delete();throw e instanceof IOException?(IOException)e:new IOException("照片無法處理");}
+    }
+    // 檢查大小並縮圖、轉正；預覽與上傳共用。
+    private android.graphics.Bitmap decodePhoto(Uri uri) throws IOException {
+        try{
             byte[] data;
             try(InputStream in=getContentResolver().openInputStream(uri);java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream()){
                 if(in==null)throw new IOException("照片無法讀取");
@@ -264,9 +297,7 @@ public class PublishActivity extends KeyboardActivity {
                 android.graphics.Bitmap rotated=android.graphics.Bitmap.createBitmap(image,0,0,image.getWidth(),image.getHeight(),matrix,true);
                 image.recycle();image=rotated;
             }
-            try(OutputStream out=new FileOutputStream(file)){if(!image.compress(android.graphics.Bitmap.CompressFormat.JPEG,85,out))throw new IOException("照片轉換失敗");}finally{image.recycle();}
-            if(file.length()>5*1024*1024)throw new IOException("照片大小不可超過 5 MB");
-            return file.getAbsolutePath();
-        }catch(Exception e){file.delete();throw e instanceof IOException?(IOException)e:new IOException("照片無法處理");}
+            return image;
+        }catch(Exception e){throw e instanceof IOException?(IOException)e:new IOException("照片無法處理");}
     }
 }

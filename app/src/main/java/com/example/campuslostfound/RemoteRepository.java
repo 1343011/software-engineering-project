@@ -112,7 +112,7 @@ final class RemoteRepository {
     void ownAction(Item i,String action,String name,String place){request("/my/items/"+i.id+"/"+action,obj("name",name,"place",place,"oldName",i.name,"oldPlace",i.place,"oldStatus",i.status));}
     void cancelClaim(int id){request("/my/claims/"+id+"/cancel",obj());}
     void decide(int id,boolean approve,String reason){request("/admin/claims/"+id+"/decide",obj("approve",approve,"reason",reason));}
-    void reopen(int id,String reason){request("/admin/items/"+id+"/reopen",obj("reason",reason));}
+    void reopen(int id,String expected,String reason){request("/admin/items/"+id+"/reopen",obj("expected",expected,"reason",reason));}
     void returned(int id,String expected,String reason){request("/admin/items/"+id+"/return",obj("expected",expected,"reason",reason));}
     void withdraw(int id,String expected,String reason){request("/admin/items/"+id+"/withdraw",obj("expected",expected,"reason",reason));}
     android.graphics.Bitmap adminPhoto(String path,int size)throws IOException{

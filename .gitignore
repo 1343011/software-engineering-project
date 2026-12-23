@@ -21,5 +21,6 @@ local.properties
 # 伺服器：虛擬環境、資料庫（含帳號資料）與暫存檔
 server/.venv/
 server/campus.db
+server/demo.db
 __pycache__/
 *.pyc

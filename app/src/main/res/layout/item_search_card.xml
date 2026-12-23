@@ -9,6 +9,6 @@
  <TextView android:id="@+id/searchItemType" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/home_icon" android:textSize="14sp" android:textStyle="bold"/>
  <TextView android:id="@+id/searchItemPlace" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:textColor="@color/home_muted" android:textSize="15sp"/>
  <TextView android:id="@+id/searchItemTime" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:textColor="@color/home_muted" android:textSize="14sp"/>
- <com.google.android.material.button.MaterialButton android:id="@+id/searchDetail" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="48dp" android:text="查看物品詳情" android:textColor="@color/home_green" android:layout_marginTop="8dp"/>
+ <com.google.android.material.button.MaterialButton android:id="@+id/searchDetail" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="48dp" android:text="查看物品詳情" android:textColor="@color/home_icon" android:layout_marginTop="8dp"/>
  </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

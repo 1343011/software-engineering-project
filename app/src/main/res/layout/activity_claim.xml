@@ -18,7 +18,7 @@
             android:orientation="vertical"
             android:padding="20dp">
 
-            <com.google.android.material.button.MaterialButton android:id="@+id/claimBack" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="‹ 返回搜尋" android:textColor="@color/home_green"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/claimBack" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="48dp" android:text="‹ 返回搜尋" android:textColor="@color/home_icon"/>
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -86,7 +86,7 @@
                 android:gravity="top|start"
                 android:layout_marginTop="12dp" />
 
-            <com.google.android.material.button.MaterialButton android:id="@+id/claimMore" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="48dp" android:text="補充更多特徵（選填）" android:textColor="@color/home_green"/>
+            <com.google.android.material.button.MaterialButton android:id="@+id/claimMore" style="@style/Widget.Material3.Button.TextButton" android:layout_width="match_parent" android:layout_height="48dp" android:text="補充更多特徵（選填）" android:textColor="@color/home_icon"/>
             <LinearLayout android:id="@+id/claimOptional" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
             <View
                 android:layout_width="match_parent"
