@@ -4,7 +4,6 @@ package com.example.campuslostfound;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.os.Bundle;
-import android.util.Patterns;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -238,17 +237,8 @@ public class ClaimActivity extends KeyboardActivity {
             return;
         }
 
-        // 檢查電子郵件或電話格式
-        String phone = contact.replaceAll("[\\s()-]", "");
-
-        boolean validEmail =
-                Patterns.EMAIL_ADDRESS.matcher(contact).matches();
-
-        boolean validPhone =
-                phone.matches("\\+?[0-9]{8,15}");
-
-        if (!validEmail && !validPhone) {
-            editContact.setError("請輸入有效的電話或電子郵件");
+        if (!ContactRule.valid(contact)) {
+            editContact.setError(ContactRule.HINT);
             editContact.requestFocus();
             return;
         }

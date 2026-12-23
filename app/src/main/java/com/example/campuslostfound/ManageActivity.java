@@ -394,14 +394,40 @@ public class ManageActivity extends KeyboardActivity {
     private void confirmQuickReturn(Item item) {
         if (saving || !(PENDING.equals(item.status) || READY.equals(item.status))) return;
         hideKeyboard();
+        if (PENDING.equals(item.status) && "拾獲".equals(item.type)) { directReturnDialog(item); return; }
         new MaterialAlertDialogBuilder(this).setTitle("確認實際交還")
                 .setMessage("「" + value(item.name) + "」已交還給失主？此操作將結案其他尚未處理的申請。")
                 .setNegativeButton("取消",null)
                 .setPositiveButton("確認已領回", (d, w) ->
                         performWorkflow(() ->
-                                database.returned(item.id, item.status, "確認物品已交還")
+                                database.returned(item.id, item.status, "", "確認物品已交還")
                         )
                 ).show();
+    }
+
+    /** 沒有已核准的申請時，須留下領取人與核對說明。 */
+    private void directReturnDialog(Item item) {
+        android.widget.LinearLayout panel = new android.widget.LinearLayout(this);
+        panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+        panel.setPadding(dp(24), 0, dp(24), 0);
+        EditText recipient = new EditText(this);
+        recipient.setHint("領取人（必填）");
+        recipient.setSingleLine();
+        panel.addView(recipient);
+        EditText note = new EditText(this);
+        note.setHint("如何核對身分與物品（必填）");
+        panel.addView(note);
+        androidx.appcompat.app.AlertDialog d = new MaterialAlertDialogBuilder(this).setTitle("確認實際交還")
+                .setMessage("「" + value(item.name) + "」沒有已核准的認領申請，請記錄領取人與核對方式。內容僅供管理者查閱。")
+                .setView(panel).setNegativeButton("取消", null).setPositiveButton("確認已領回", null).create();
+        d.setOnShowListener(x -> d.getButton(-1).setOnClickListener(v -> {
+            String who = recipient.getText().toString().trim(), how = note.getText().toString().trim();
+            if (who.isEmpty()) { recipient.setError("請填寫領取人"); recipient.requestFocus(); return; }
+            if (how.isEmpty()) { note.setError("請填寫核對說明"); note.requestFocus(); return; }
+            d.dismiss();
+            performWorkflow(() -> database.returned(item.id, item.status, who, how));
+        }));
+        d.show();
     }
 
     private void reasonDialog(String title,java.util.function.Consumer<String> action){

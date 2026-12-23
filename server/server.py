@@ -259,6 +259,9 @@ class Handler(BaseHTTPRequestHandler):
                             history(c,u,lost,get_item(c,lost["id"]),"關聯物品交還",reason)
                             cancel_linked_pending(c,u,lost["id"],"關聯遺失公告已完成交還",exclude_item_id=iid)
                         if i["status"]==WAIT and pending(c,iid): fail("請先完成審核",409)
+                        if i["type"]=="拾獲" and not approved:
+                            # 沒有已核准的申請，歷程須留下領取人與核對說明。
+                            reason="領取人："+val(b,"recipient",True,100)+"；核對說明："+reason
                         if i["type"]=="遺失":
                             cancel_linked_pending(c,u,iid,"關聯遺失公告已由管理者確認找回")
                         c.execute("UPDATE claims SET reviewState=?,decisionReason=? WHERE itemId=? AND reviewState=?",(CLOSED,reason,iid,APPROVED))
