@@ -201,7 +201,7 @@ public class PublishActivity extends KeyboardActivity {
         if(submit.locked())return;
         EditText contactField=findViewById(R.id.publishContact);
         String contact=contactField.getText().toString().trim();
-        if(!(android.util.Patterns.EMAIL_ADDRESS.matcher(contact).matches()||contact.matches("\\+?[0-9 ()-]{7,24}"))){contactField.setError("請輸入有效電話或電子郵件");return;}
+        if(!ContactRule.valid(contact)){contactField.setError(ContactRule.HINT);contactField.requestFocus();return;}
         String name = mEditTextName.getText().toString().trim();
         String place = mEditTextPlace.getText().toString().trim();
 

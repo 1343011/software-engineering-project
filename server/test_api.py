@@ -233,6 +233,23 @@ class Integration(unittest.TestCase):
         self.call(f"/admin/items/{fid}/return",{"expected":server.READY,"reason":"已完成交還"},admin)
         self.assert_link_closed(owner,admin,lid,fid2,cid2,server.WAIT)
         self.assertEqual(next(c for c in self.call("/my/claims",token=owner) if c["id"]==cid)["reviewState"],server.CLOSED)
+    def test_direct_return_records_recipient(self):
+        finder=self.device();admin=self.call("/login",{"username":"admin","password":"test-pass-123"})["token"]
+        iid=self.call("/items",{"type":"拾獲","name":"水壺","place":"圖書館","category":"其他","timeMillis":server.now(),"custody":"系辦","contact":"qa@example.test"},finder)["id"]
+        body={"expected":server.WAIT,"reason":"出示學生證並說出特徵"}
+        self.call(f"/admin/items/{iid}/return",body,admin,400)
+        self.call(f"/admin/items/{iid}/return",{**body,"recipient":"  "},admin,400)
+        self.assertEqual(next(x for x in self.call("/items") if x["id"]==iid)["status"],server.WAIT)
+        self.call(f"/admin/items/{iid}/return",{**body,"recipient":"王同學"},admin)
+        h=self.call(f"/admin/items/{iid}/history",token=admin)[0]
+        self.assertEqual((h["newStatus"],h["reason"]),(server.DONE,"領取人：王同學；核對說明：出示學生證並說出特徵"))
+        self.assertNotIn("王同學",json.dumps([self.call("/items"),self.call("/my/items",token=finder)],ensure_ascii=False))
+    def test_contact_rule(self):
+        # 案例須與 App 的 ContactRuleTest 相同。
+        for ok in ("a@b.tw","1234567","03-9357400","(03) 935-7400","+886 912 345 678"):
+            self.assertEqual(server.contact({"contact":ok}),ok)
+        for bad in ("","abc","a@b","a b@c.tw","123456","12-34-56","-------","0912345678a","1234567890123456789012345"):
+            with self.subTest(bad), self.assertRaises(server.ApiError): server.contact({"contact":bad})
     def test_demo_data(self):
         import demo_data
         from collections import Counter
