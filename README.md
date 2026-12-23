@@ -5,6 +5,10 @@
 ## 組成
 - `app/`：Android App（Java）
 - `server/`：共用資料的伺服器（Python、SQLite）
+  - `server.py`：HTTP 與路由
+  - `rules.py`：業務規則（權限、狀態轉換、檢核）
+  - `database.py`：資料存取，所有 SQL 都在這裡
+  - `shared.py`：共用的狀態與欄位定義，App 對應 `Status.java`、`ContactRule.java`
 
 ## 啟動伺服器
 需要 Python 3.10 以上（可用 `python3 --version` 確認；版本較舊時，第一行改用 `python3.12` 等指令）。在專案根目錄的 Terminal 執行：

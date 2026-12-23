@@ -74,8 +74,8 @@ public class PublishActivity extends KeyboardActivity {
         // 首頁依用途預選類別，仍可由使用者自行切換。
         if (savedInstanceState == null) {
             String type = getIntent().getStringExtra("home_publish_type");
-            if ("拾獲".equals(type)) radioGroup.check(R.id.radioFound);
-            else if ("遺失".equals(type)) radioGroup.check(R.id.radioLost);
+            if (Status.FOUND.equals(type)) radioGroup.check(R.id.radioFound);
+            else if (Status.LOST.equals(type)) radioGroup.check(R.id.radioLost);
         }
         imageView = findViewById(R.id.imageView);
         findViewById(R.id.publishBack).setOnClickListener(v -> leave());
@@ -101,8 +101,8 @@ public class PublishActivity extends KeyboardActivity {
             CategoryOptions.add(places,place,false).setOnClickListener(v->{if("其他".equals(place)){mEditTextPlace.setText("");mEditTextPlace.requestFocus();}else mEditTextPlace.setText(place);});
         }
         String type=getIntent().getStringExtra("home_publish_type");
-        boolean fixed="拾獲".equals(type)||"遺失".equals(type);
-        if(fixed){radioGroup.check("拾獲".equals(type)?R.id.radioFound:R.id.radioLost);radioGroup.setVisibility(View.GONE);findViewById(R.id.publishTypeLabel).setVisibility(View.GONE);}
+        boolean fixed=Status.FOUND.equals(type)||Status.LOST.equals(type);
+        if(fixed){radioGroup.check(Status.FOUND.equals(type)?R.id.radioFound:R.id.radioLost);radioGroup.setVisibility(View.GONE);findViewById(R.id.publishTypeLabel).setVisibility(View.GONE);}
         radioGroup.setOnCheckedChangeListener((g,id)->updateType());
         updateType();
         mCalendar=Calendar.getInstance();
@@ -233,7 +233,7 @@ public class PublishActivity extends KeyboardActivity {
         String detail=custodyDetail.getText().toString().trim();
         if(found && (method==null || detail.isEmpty())){custodyDetail.setError("請選擇保管方式並填寫領取地點");return;}
         Item item = new Item();
-        item.type=found?"拾獲":"遺失";
+        item.type=found?Status.FOUND:Status.LOST;
         item.name=name;item.timeMillis=mCalendar.getTimeInMillis();item.place=place;
         item.sourceLostId=found?getIntent().getIntExtra("source_lost_id",0):0;item.category=category;item.custody=found?method+" · "+detail:null;
         Uri photo=mPhotoUri;

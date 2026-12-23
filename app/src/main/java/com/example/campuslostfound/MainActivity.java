@@ -46,12 +46,12 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(new Intent(this, SearchActivity.class)));
         findViewById(R.id.home_found).setOnClickListener(v -> new MaterialAlertDialogBuilder(this)
             .setTitle("我撿到了物品").setItems(new String[]{"先查找失主","直接發布拾獲物品"},(d,w)->{
-                if(w==0){Intent i=new Intent(this,SearchActivity.class);i.putExtra("search_type","遺失");startActivity(i);}
-                else openPublish("拾獲");
+                if(w==0){Intent i=new Intent(this,SearchActivity.class);i.putExtra("search_type",Status.LOST);startActivity(i);}
+                else openPublish(Status.FOUND);
             }).show());
         findViewById(R.id.home_find_owner).setVisibility((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0?View.VISIBLE:View.GONE);
         findViewById(R.id.home_find_owner).setOnClickListener(v -> AccountGate.connectionSettings(this,()->{}));
-        findViewById(R.id.home_publish_lost).setOnClickListener(v -> openPublish("遺失"));
+        findViewById(R.id.home_publish_lost).setOnClickListener(v -> openPublish(Status.LOST));
         findViewById(R.id.home_manage).setOnClickListener(v ->
                 AdminGate.open(this));
         findViewById(R.id.home_records).setOnClickListener(v -> showRecords());

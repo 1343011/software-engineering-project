@@ -1,26 +1,9 @@
 
 package com.example.campuslostfound;
 
-import androidx.room.Entity;
-import androidx.room.ForeignKey;
-import androidx.room.Index;
-import androidx.room.PrimaryKey;
-
-@Entity(
-        tableName = "claims",
-        foreignKeys = @ForeignKey(
-                entity = Item.class,
-                parentColumns = "id",
-                childColumns = "itemId"
-        ),
-        indices = {
-                @Index("itemId")
-        }
-)
 public class Claim {
 
     // 認領申請編號
-    @PrimaryKey(autoGenerate = true)
     public int id;
 
     // 對應原本的物品編號
@@ -43,8 +26,8 @@ public class Claim {
     // 申請建立時間
     public long createdAt;
     public String reviewState;
-    @androidx.room.Ignore public int lostItemId;
-    @androidx.room.Ignore public boolean waitingOther;
-    @androidx.room.Ignore public String itemName, lostItemName, lostItemPlace;
-    @androidx.room.Ignore public String decisionReason, pickup, pickupContact;
+    public int lostItemId;
+    public boolean waitingOther;
+    public String itemName, lostItemName, lostItemPlace;
+    public String decisionReason, pickup, pickupContact;
 }
